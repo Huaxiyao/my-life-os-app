@@ -71,6 +71,7 @@ npm run icons        # 重新生成主屏图标（只有改配色时才需要）
 - 备份格式仍是 `format: full, version: 3`，旧版「导出全部」的 JSON 可以直接导入；旧分类（餐饮/交通/…）自动映射到口袋，旧「收入」流水会被过滤
 - 服务端每次写入后会在 `data/backups/` 留一份**按周的整库快照**（`my-life-os-<那周周一>.json`，一周一个文件、每周覆盖）。这是误删、坏导入之后的兜底，但它还在项目里，不等于异地备份
 - 数据库不是备份：误删、磁盘故障、换机器都可能丢；「导出全部」才是
+- 代码有 git 版本历史（`.git` 在项目根），`data/` 被 `.gitignore` 排除——**git 只记录代码，不备份你的数据**，两套机制互不替代
 
 ## 视觉与设计约定
 
@@ -130,6 +131,7 @@ my-life-os-app/
 
 开发约定：
 
+- 改完一轮就提交一次：`git add -A && git commit -m "做了什么"`。`.gitignore` 已排除 `node_modules` / `dist` / `data` / `.workbuddy`，不用担心误传
 - 所有数据走 `/api/*`，前端不要重新引入 localStorage
 - 改数据结构时同时检查 `server/index.mjs` 的标准化、前端类型和备份导入
 - 界面用中文；颜色集中在 `src/styles.css` 的 `:root`
