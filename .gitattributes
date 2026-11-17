@@ -1,0 +1,2 @@
+# 统一用 LF，避免 Windows 的 autocrlf 把整个仓库改成 CRLF
+* text=auto eol=lf

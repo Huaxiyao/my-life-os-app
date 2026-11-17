@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="my-life-os：任务、财务、成功与 SOP，一周复盘一次的个人系统。" />
+  <meta name="theme-color" content="#cfffbd" />
+  <title>my-life-os · 今日总览</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand" aria-label="my-life-os">
+        <div class="brand-mark" aria-hidden="true">m<span>/</span></div>
+        <div>
+          <p class="brand-name">my-life-os</p>
+          <p class="brand-tag">把日子过成可迭代的小系统</p>
+        </div>
+      </div>
+
+      <nav class="module-nav" aria-label="功能模块">
+        <p class="nav-label">MY SYSTEM / 我的系统</p>
+        <button class="nav-item active" type="button" data-module="home" aria-current="page">
+          <span class="nav-index">00</span>
+          <span class="nav-copy">今日总览<small>先看这一页，再决定做什么</small></span>
+          <span class="nav-state">TODAY</span>
+        </button>
+        <button class="nav-item" type="button" data-module="tasks">
+          <span class="nav-index">01</span>
+          <span class="nav-copy">任务管理<small>今天只看排得下的事</small></span>
+          <span class="nav-state" id="navTasksState">0 件</span>
+        </button>
+        <button class="nav-item" type="button" data-module="finance">
+          <span class="nav-index">02</span>
+          <span class="nav-copy">财务管理<small>先记全，再谈优化</small></span>
+          <span class="nav-state">按周</span>
+        </button>
+        <button class="nav-item" type="button" data-module="wins">
+          <span class="nav-index">03</span>
+          <span class="nav-copy">成功记录<small>把已做到的事攒成证据</small></span>
+          <span class="nav-state">可用</span>
+        </button>
+        <button class="nav-item" type="button" data-module="sops">
+          <span class="nav-index">04</span>
+          <span class="nav-copy">个人 SOP<small>重复的事，少费一点脑</small></span>
+          <span class="nav-state" id="navSopsState">1 张</span>
+        </button>
+        <button class="nav-item nav-review" type="button" data-module="review">
+          <span class="nav-index">05</span>
+          <span class="nav-copy">每周复盘<small>整个系统只靠这一步串起来</small></span>
+          <span class="nav-state" id="navReviewState">0 / 3</span>
+        </button>
+      </nav>
+
+      <div class="local-note">
+        <span class="local-dot" aria-hidden="true"></span>
+        <div><strong>LOCAL ONLY</strong><p>数据只存在这个浏览器里</p></div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="page-heading">
+          <p class="module-kicker" id="moduleKicker">OVERVIEW / 今日总览</p>
+          <h1 id="moduleTitle">今天，先看这一页</h1>
+          <p class="module-description" id="moduleDescription">四个模块不是四份作业，而是一个回路：记录、观察、每周只调整一件事。</p>
+        </div>
+        <div class="top-actions" aria-label="数据备份">
+          <button id="btnImport" class="btn btn-ghost" type="button" title="导入整个系统的备份">导入全部</button>
+          <button id="btnExport" class="btn btn-ghost" type="button" title="导出整个系统的备份">导出全部</button>
+          <input id="fileImport" type="file" accept=".json,application/json" hidden />
+        </div>
+      </header>
+
+      <main id="mainContent">
+        <!-- 00 今日总览 -->
+        <section id="homeView" class="module-view" aria-label="今日总览">
+          <div class="day-strip">
+            <div>
+              <p class="eyebrow" id="homeWeekLabel">WEEK 43 / 本周</p>
+              <p class="day-line" id="homeDayline">2026 年 10 月 25 日 · 周日</p>
+            </div>
+            <p class="day-note">今天不需要把四个模块都填满。接住真正发生的事就够了。</p>
+          </div>
+
+          <div class="dashboard-grid">
+            <div class="dashboard-main">
+              <section class="ledger-panel today-panel">
+                <div class="panel-heading">
+                  <div>
+                    <p class="eyebrow">TODAY / 今天</p>
+                    <h2>今天要接住的事</h2>
+                  </div>
+                  <button class="link-btn" type="button" data-go="tasks">全部任务 →</button>
+                </div>
+                <form id="homeTaskForm" class="quick-line">
+                  <label class="sr-only" for="homeTaskText">添加今天的任务</label>
+                  <input id="homeTaskText" type="text" maxlength="120" autocomplete="off" placeholder="写一件今天要做的事，回车加入" />
+                  <button class="btn btn-primary" type="submit">加入今天</button>
+                </form>
+                <div id="homeTaskList" class="compact-task-list"></div>
+                <div id="homeTaskEmpty" class="inline-empty" hidden>今天暂时没有排任务。空着也可以，先把真正重要的那件写下来。</div>
+                <p class="panel-footnote"><span id="homeTodayCount">0 / 0</span> 件已完成 · 今天排不下就往后挪</p>
+              </section>
+
+              <section class="ledger-panel today-panel quick-spend-panel">
+                <div class="panel-heading">
+                  <div>
+                    <p class="eyebrow">SPEND / 今天花了多少</p>
+                    <h2>顺手记一笔</h2>
+                  </div>
+                  <button class="link-btn" type="button" data-go="finance">全部流水 →</button>
+                </div>
+                <form id="homeFinanceForm" class="quick-line">
+                  <label class="sr-only" for="homeFinanceAmount">今天花了多少钱</label>
+                  <input id="homeFinanceAmount" class="amount-field" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="金额，例：20" required />
+                  <label class="sr-only" for="homeFinanceDesc">花在哪，可留空</label>
+                  <input id="homeFinanceDesc" type="text" maxlength="60" autocomplete="off" placeholder="花在哪？留空算吃饭" />
+                  <button class="btn btn-primary" type="submit">记一笔</button>
+                </form>
+                <p class="panel-footnote">默认记到「吃饭」口袋、摊 1 周；要记月卡话费去财务管理。</p>
+              </section>
+
+              <div class="quick-link-grid">
+                <button class="quick-link" type="button" data-go="finance">
+                  <span class="quick-link-index">02</span>
+                  <span class="quick-link-title">财务</span>
+                  <strong id="homeFinanceValue">本周 ¥0.00</strong>
+                  <span>记下这笔钱去了哪 →</span>
+                </button>
+                <button class="quick-link" type="button" data-go="wins">
+                  <span class="quick-link-index">03</span>
+                  <span class="quick-link-title">成功</span>
+                  <strong id="homeWinValue">本周 0 条</strong>
+                  <span>把做成的事留下来 →</span>
+                </button>
+                <button class="quick-link" type="button" data-go="sops">
+                  <span class="quick-link-index">04</span>
+                  <span class="quick-link-title">SOP</span>
+                  <strong id="homeSopValue">共 1 张流程卡</strong>
+                  <span>重复的事写成流程 →</span>
+                </button>
+              </div>
+            </div>
+
+            <aside class="dashboard-side">
+              <section class="review-teaser">
+                <p class="eyebrow">WEEKLY REVIEW / 20 MIN</p>
+                <h2>本周复盘</h2>
+                <p>扫一眼生活留下的痕迹，下周只试一个小调整。</p>
+                <div class="progress-line" aria-hidden="true"><span id="homeReviewBar"></span></div>
+                <div class="review-teaser-foot">
+                  <strong id="homeReviewProgress">0 / 5</strong>
+                  <button class="btn btn-secondary" type="button" data-go="review">开始复盘</button>
+                </div>
+              </section>
+
+              <section class="mini-ledger">
+                <p class="eyebrow">WEEK AT A GLANCE</p>
+                <dl>
+                  <div><dt>本周完成的任务</dt><dd><span id="homeWeekTasks">0</span> 件</dd></div>
+                  <div><dt>本周的成功记录</dt><dd><span id="homeWeekWins">0</span> 条</dd></div>
+                  <div><dt>本周支出</dt><dd>¥<span id="homeWeekSpend">0.00</span></dd></div>
+                </dl>
+              </section>
+
+              <button class="capture-note" type="button" data-go="wins">
+                <span>今天做成了什么？</span>
+                <strong>先记一条成功记录 →</strong>
+              </button>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 01 任务管理 -->
+        <section id="tasksView" class="module-view" aria-label="任务管理" hidden>
+          <div class="module-toolbar">
+            <p class="stats-line" id="taskStats"></p>
+            <div class="segmented" id="taskFilters" aria-label="筛选任务">
+              <button class="active" type="button" data-task-filter="today">今天</button>
+              <button type="button" data-task-filter="inbox">收件箱</button>
+              <button type="button" data-task-filter="all">全部</button>
+            </div>
+          </div>
+
+          <form id="taskForm" class="capture-panel">
+            <div class="capture-main">
+              <label class="field-label" for="taskText">先收进来，再决定什么时候做</label>
+              <input id="taskText" type="text" maxlength="120" autocomplete="off" placeholder="一句话：研究一下 localStorage 怎么存数组" />
+            </div>
+            <div class="capture-details">
+              <label class="inline-field" for="taskWhen">安排到哪天
+                <input id="taskWhen" type="datetime-local" />
+              </label>
+              <p class="form-hint">留空就进收件箱；填了日期会出现在「今天」。</p>
+              <button class="btn btn-primary" type="submit">收进来</button>
+            </div>
+          </form>
+
+          <div id="taskList" class="task-list"></div>
+          <div id="taskEmpty" class="empty-state compact" hidden>
+            <span class="empty-index" aria-hidden="true">--</span>
+            <div>
+              <p class="eyebrow">CLEAR ENOUGH</p>
+              <h2>这个筐现在是空的</h2>
+              <p>空不是问题。先把脑子里悬着的那一句写进来，再继续做。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 02 财务管理 -->
+        <section id="financeView" class="module-view" aria-label="财务管理" hidden>
+          <div class="finance-summary">
+            <div class="money-stat">
+              <span>本周生活费</span>
+              <strong id="financeBudget">¥500.00</strong>
+            </div>
+            <div class="money-stat">
+              <span>本周已花</span>
+              <strong id="financeExpense">¥0.00</strong>
+            </div>
+            <div class="money-stat accent" id="financeRemainCell">
+              <span>还剩</span>
+              <strong id="financeRemain">¥500.00</strong>
+            </div>
+            <div class="week-picker">
+              <span class="week-picker-label" id="financeWeekHint">本周</span>
+              <div class="week-picker-row">
+                <button id="financePrevWeek" class="week-btn" type="button" aria-label="看上一周">‹</button>
+                <strong id="financeWeekLabel">本周</strong>
+                <button id="financeNextWeek" class="week-btn" type="button" aria-label="看下一周">›</button>
+              </div>
+              <button id="financeBackThisWeek" class="text-btn week-back" type="button" hidden>回到本周</button>
+            </div>
+          </div>
+
+          <form id="financeForm" class="capture-panel finance-capture">
+            <div class="capture-main">
+              <label class="field-label" for="financeDesc">这笔钱花在哪</label>
+              <input id="financeDesc" type="text" maxlength="120" autocomplete="off" placeholder="例：25 午饭食堂 / 15 月卡 / 50 存起来" required />
+            </div>
+            <div class="capture-details finance-details">
+              <label class="inline-field amount-field" for="financeAmount">金额
+                <input id="financeAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" required />
+              </label>
+              <label class="inline-field" for="financePocket">口袋
+                <select id="financePocket">
+                  <option value="auto">自动判断</option>
+                  <option value="吃饭">吃饭</option>
+                  <option value="自由花">自由花</option>
+                  <option value="月卡">月卡</option>
+                  <option value="话费">话费</option>
+                  <option value="储蓄">储蓄</option>
+                  <option value="基金">基金</option>
+                </select>
+              </label>
+              <label class="inline-field" for="financeCovers">摊几周
+                <select id="financeCovers">
+                  <option value="1">1 周</option>
+                  <option value="4">4 周</option>
+                </select>
+              </label>
+              <label class="inline-field" for="financeDate">日期
+                <input id="financeDate" type="date" required />
+              </label>
+              <button class="btn btn-primary" type="submit">记一笔</button>
+            </div>
+            <p class="form-hint" id="financeAutoHint">系统会按描述自动判断口袋；拿不准就留在「自动判断」，默认进自由花。</p>
+            <p class="form-hint">月卡、话费那种一次付整月的，选「4 周」：钱按当天记一笔，口袋按每周 15 / 25 摊开。</p>
+          </form>
+
+          <div class="finance-grid">
+            <section class="paper-panel category-panel">
+              <div class="panel-heading compact-heading">
+                <div>
+                  <p class="eyebrow">POCKETS / 六格</p>
+                  <h2>每个口袋还剩多少</h2>
+                </div>
+              </div>
+              <div id="financeBreakdown" class="category-breakdown"></div>
+              <p class="panel-footnote">储蓄和基金也算进「已花」：钱没消失，只是换了个地方放。</p>
+            </section>
+
+            <section class="paper-panel finance-list-panel">
+              <div class="panel-heading compact-heading">
+                <div>
+                  <p class="eyebrow">SPENDING LOG</p>
+                  <h2>本周流水</h2>
+                </div>
+                <span class="panel-count" id="financeCount">0 笔</span>
+              </div>
+              <div id="financeList" class="finance-list"></div>
+              <div id="financeEmpty" class="inline-empty" hidden>这一周还没有流水。先记一笔，周末复盘才看得清。</div>
+            </section>
+          </div>
+        </section>
+
+        <!-- 03 成功记录 -->
+        <section id="winsView" class="module-view" aria-label="成功记录" hidden>
+          <section class="composer paper-panel">
+            <label class="field-label" for="inputText">今天做成了什么？</label>
+            <textarea id="inputText" rows="3" maxlength="500" placeholder="写一句具体事实。例：今天独立调通了 flex 居中"></textarea>
+            <div class="composer-row">
+              <label class="date-label" for="inputDate">发生日期
+                <input type="date" id="inputDate" />
+              </label>
+              <button id="btnAdd" class="btn btn-primary" type="button">记下来</button>
+            </div>
+            <p class="composer-hint">小事也算。只写“已做到”，不写“应该做到”。Enter 提交，Shift + Enter 换行。</p>
+          </section>
+
+          <div class="module-toolbar wins-toolbar">
+            <p class="stats-line" id="stats"></p>
+            <p class="toolbar-note">每周挑 3 条最打动自己的标 ★</p>
+          </div>
+
+          <div id="list" class="win-list"></div>
+
+          <div id="empty" class="empty-state compact" hidden>
+            <span class="empty-index" aria-hidden="true">00</span>
+            <div>
+              <p class="eyebrow">SMALL WINS COUNT</p>
+              <h2>第一条，不用等到很厉害才写</h2>
+              <p>「坚持学习第 10 天」可以，「今天独立解决一个报错」也可以。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 04 个人 SOP -->
+        <section id="sopsView" class="module-view" aria-label="个人 SOP" hidden>
+          <div class="module-toolbar">
+            <p class="stats-line" id="sopStats"></p>
+            <button id="btnNewSop" class="btn btn-primary" type="button"><span aria-hidden="true">＋</span> 新建 SOP</button>
+          </div>
+
+          <div id="sopList" class="sop-list"></div>
+
+          <div id="sopEmpty" class="empty-state" hidden>
+            <span class="empty-index" aria-hidden="true">00</span>
+            <div>
+              <p class="eyebrow">YOUR FIRST SOP</p>
+              <h2>把第一件重复的事，写成流程</h2>
+              <p>只要四样：名称、触发条件、3–6 个步骤、完成标准。先写粗一点，用不顺了再改。</p>
+              <button id="btnExampleSop" class="btn btn-secondary" type="button">填入学习 SOP 示例</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 05 每周复盘 -->
+        <section id="reviewView" class="module-view" aria-label="每周复盘" hidden>
+          <div class="review-hero">
+            <div>
+              <p class="eyebrow" id="reviewWeekRange">WEEK OF —</p>
+              <h2>一周只往前拧一格。</h2>
+              <p>扫一眼生活留下的痕迹，最后只带走一个下周要用的小调整。</p>
+            </div>
+            <div class="review-dial">
+              <strong id="reviewPercent">0</strong><span>%</span>
+              <small>本周复盘</small>
+            </div>
+          </div>
+          <div class="progress-line review-progress" aria-hidden="true"><span id="reviewProgressBar"></span></div>
+
+          <div class="review-steps">
+            <article class="review-step">
+              <div class="review-step-head">
+                <span class="review-index">01</span>
+                <div><h3>财务补漏</h3><p id="reviewFinanceSummary">本周 0 笔收支</p></div>
+                <label class="review-check"><input type="checkbox" data-review-step="finance" />完成</label>
+              </div>
+              <div class="review-step-body">
+                <p class="review-copy">把遗漏的流水补齐，不对自己作评价。</p>
+                <button class="text-btn review-link" type="button" data-go="finance">去补本周流水 →</button>
+              </div>
+            </article>
+
+            <article class="review-step">
+              <div class="review-step-head">
+                <span class="review-index">02</span>
+                <div><h3>成功回看</h3><p id="reviewWinSummary">本周 0 条成功记录</p></div>
+                <label class="review-check"><input type="checkbox" data-review-step="wins" />完成</label>
+              </div>
+              <div class="review-step-body">
+                <p class="review-copy">扫一遍本周做成的事；挑三条最打动自己的标星。</p>
+                <button class="text-btn review-link" type="button" data-go="wins">去回看成功记录 →</button>
+              </div>
+            </article>
+
+            <article class="review-step">
+              <div class="review-step-head">
+                <span class="review-index">03</span>
+                <div><h3>改一条 SOP</h3><p id="reviewSopSummary">共 0 张流程卡</p></div>
+                <label class="review-check"><input type="checkbox" data-review-step="sops" />完成</label>
+              </div>
+              <div class="review-step-body">
+                <label for="reviewSopPick">下次想改哪一条？</label>
+                <select id="reviewSopPick">
+                  <option value="">先不选</option>
+                </select>
+                <button class="text-btn review-link" type="button" data-go="sops">去整理 SOP →</button>
+                <button class="text-btn review-link" type="button" data-go="tasks">去排下周任务 →</button>
+              </div>
+            </article>
+          </div>
+
+          <section class="review-conclusion">
+            <p class="eyebrow">THE ONLY OUTPUT / 唯一产出</p>
+            <label for="reviewFinding">这一周你发现了什么？</label>
+            <input id="reviewFinding" type="text" maxlength="200" placeholder="例：真正拖慢我的不是任务量，是开始前那十分钟" />
+            <label for="reviewAdjustment">下周只试一个小调整</label>
+            <input id="reviewAdjustment" type="text" maxlength="200" placeholder="例：晚上 23:30 前把手机放到书桌上充电" />
+            <p id="reviewUpdated" class="review-updated">改动会自动保存在本地。</p>
+          </section>
+        </section>
+      </main>
+
+      <footer class="foot">
+        <span>四个模块靠每周 20 分钟复盘串成一个回路。</span>
+        <span>本地存储不是备份，复盘时顺手导出一次。</span>
+      </footer>
+    </div>
+  </div>
+
+  <dialog id="sopDialog" class="sop-dialog" aria-labelledby="sopDialogTitle">
+    <form id="sopForm" novalidate>
+      <div class="dialog-heading">
+        <div>
+          <p class="module-kicker">SOP EDITOR / 流程卡</p>
+          <h2 id="sopDialogTitle">新建 SOP</h2>
+        </div>
+        <button id="btnCloseDialog" class="icon-btn" type="button" aria-label="关闭编辑窗口">×</button>
+      </div>
+
+      <div class="form-field">
+        <label for="sopName">名称</label>
+        <input id="sopName" name="name" type="text" maxlength="40" placeholder="例：每日学习 SOP" required />
+      </div>
+      <div class="form-field">
+        <label for="sopTrigger">触发条件</label>
+        <input id="sopTrigger" name="trigger" type="text" maxlength="100" placeholder="时间或场景信号，例：每天 20:00 坐到桌前" required />
+      </div>
+      <div class="form-field">
+        <label for="sopSteps">执行步骤</label>
+        <textarea id="sopSteps" name="steps" rows="6" placeholder="每行一步，例如：&#10;打开昨天的笔记&#10;学 25 分钟，只啃一个知识点&#10;练 15 分钟&#10;写 3 行笔记并标进度" required></textarea>
+        <small>每行一步，写 3–6 步；具体到不用临时做决定。</small>
+      </div>
+      <div class="form-field">
+        <label for="sopDoneWhen">完成标准</label>
+        <textarea id="sopDoneWhen" name="doneWhen" rows="2" maxlength="200" placeholder="怎样算做完？例：笔记多了 3 行，并且练习有产出" required></textarea>
+      </div>
+      <p id="sopFormError" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="btnCancelDialog" class="btn btn-ghost" type="button">取消</button>
+        <button id="btnSaveSop" class="btn btn-primary" type="submit">保存 SOP</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="taskDialog" class="sop-dialog" aria-labelledby="taskDialogTitle">
+    <form id="taskEditForm">
+      <div class="dialog-heading">
+        <div>
+          <p class="module-kicker">TASK EDITOR / 任务</p>
+          <h2 id="taskDialogTitle">安排这件事</h2>
+        </div>
+        <button id="btnCloseTaskDialog" class="icon-btn" type="button" aria-label="关闭任务编辑窗口">×</button>
+      </div>
+      <div class="form-field">
+        <label for="taskEditText">任务</label>
+        <input id="taskEditText" type="text" maxlength="120" required />
+      </div>
+      <div class="form-field">
+        <label for="taskEditWhen">安排到哪天 / 什么时候</label>
+        <input id="taskEditWhen" type="datetime-local" />
+        <small>留空就退回收件箱，等复盘时再排。</small>
+      </div>
+      <div class="dialog-actions">
+        <button id="btnCancelTaskDialog" class="btn btn-ghost" type="button">取消</button>
+        <button class="btn btn-primary" type="submit">保存安排</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
