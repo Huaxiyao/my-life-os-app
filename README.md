@@ -1,151 +1,127 @@
-# my-life-os · 全栈版
+# my-life-os · 全栈个人管理系统
 
-> 浏览器打开就能用的个人管理系统。项目名就是产品全名：不是某个单模块，而是四个模块 + 今日总览 + 每周复盘组成的完整回路。
-> 分工约定：Qoder 侧维护 `F:\my-life-os` 的纯文本系统；本项目专做产品（WorkBuddy 侧开发）。
+<p align="center">
+  <a href="https://github.com/Huaxiyao/my-life-os-app/actions/workflows/ci.yml">
+    <img src="https://github.com/Huaxiyao/my-life-os-app/actions/workflows/ci.yml/badge.svg" alt="CI" />
+  </a>
+  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white" alt="Vite 6" />
+  <img src="https://img.shields.io/badge/Node.js-%E2%89%A522.13_(node%3Asqlite)-339933?logo=nodedotjs&logoColor=white" alt="Node.js" />
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-orange" alt="License: MIT" />
+  </a>
+</p>
 
-## 技术栈与启动
+> 浏览器打开即可使用的本地优先（Local-First）全栈个人管理系统：由**任务管理、财务管理、成功记录、个人 SOP、今日总览与每周复盘**六个模块组成完整的每周闭环。  
+> 后端仅依赖 Node.js 内置 `http` 与 `node:sqlite`，**零外部运行时依赖、无需编译原生扩展**。
 
-React 19 + TypeScript + Vite 6（前端） / Node 内置 `http` + `node:sqlite`（后端）。无框架之外的运行时依赖，SQLite 用 Node 自带模块，不需要编译原生包。
+---
 
-> Node 版本要求 **22.13 以上**（`node:sqlite` 从 22.13 起不用再加 `--experimental-sqlite`），本机实测 24.15。`package.json` 里已写 `engines`。
+## 系统架构
+
+```mermaid
+flowchart LR
+    UI["React 19 + TypeScript + Vite 6 (PWA / Mobile QuickSpend)"] -->|"/api/* REST"| SRV["Node.js Built-in http Server (server/index.mjs)"]
+    SRV --> DB["node:sqlite (data/mylifeos.db)"]
+    SRV --> SNAP["Weekly JSON Auto-Snapshots (data/backups/)"]
+    SRV -.->|"Production Static Hosting"| DIST["dist/"]
+```
+
+---
+
+## 技术栈与快速启动
+
+- **前端**：React 19 + TypeScript + Vite 6（支持 PWA 添加至手机主屏幕）
+- **后端**：Node.js 内置 `http` + `node:sqlite`（零外部运行时依赖）
+- **环境要求**：**Node.js >= 22.13.0**（自 22.13 起内置 `node:sqlite` 无需 `--experimental-sqlite` 标志）
 
 ```bash
-npm install          # 首次
-npm run dev          # 开发：API 3001 + Vite 5173，打开 http://localhost:5173
-npm run build        # 类型检查 + 打生产包到 dist/
-npm test             # 单元测试（周口径 / 时区 / 摊分 / 口袋归类）
-npm start            # 生产：一个端口 3001 同时提供 API 和 dist/
-npm run icons        # 重新生成主屏图标（只有改配色时才需要）
+npm install          # 首次安装开发与构建依赖
+npm run dev          # 开发模式：API (3001) + Vite (5173)，访问 http://localhost:5173
+npm run build        # TypeScript 类型检查 + 生产构建到 dist/
+npm test             # Vitest 单元测试（周口径 / 时区 / 摊分 / 口袋归类）
+npm start            # 生产模式：单端口 3001 同时提供 API 与 dist/ 静态托管
+npm run icons        # 零依赖重新生成 PWA 主屏图标
 ```
 
-**固定用一种入口打开**，固定入口才有稳定的数据环境。数据库文件在 `data/mylifeos.db`，第一次启动自动建表。
+> **提示**：建议日常固定使用同一入口启动。首次运行会自动初始化 `data/mylifeos.db` 数据库与表结构。
 
-### 日常使用：双击就行
+### 日常使用（Windows 一键启动）
 
-不想每次开命令行，双击项目根目录的 `启动.cmd`：
+双击项目根目录的 `启动.cmd`：
+- 服务未运行 → 自动构建最新版、启动生产服务并打开浏览器
+- 服务已在运行 → 直接打开浏览器，不重复拉起进程
+- 关闭终端窗口即停止服务；也可右键发送到桌面创建快捷方式
 
-- 服务没在跑 → 先构建最新版，再起服务，然后自动打开浏览器
-- 服务已经在跑 → 不重复启动，直接打开浏览器
-- 用完关掉那个黑窗口就停了；下次再双击一次
+### 手机端局域网使用（PWA）
 
-`npm run dev` 留给改代码的时候用（有热更新，改完立刻生效）。日常使用走的是 `npm start` 那条生产路径。
+服务默认监听局域网网卡，手机与电脑连接**同一 Wi-Fi** 即可免安装使用：
+1. 启动 `npm start`（或 `npm run dev`），查看终端输出的局域网地址（例如 `http://192.168.x.x:3001`）。
+2. 在手机浏览器打开该地址，并选择「添加到主屏幕」（iOS Safari / Android Chrome），即可全屏独立窗口运行。
+3. 手机端右下角常驻「记一笔」按钮，在任意页面均可快速记录生活费并根据描述自动归入对应口袋。
+4. 若 Windows 首次弹出防火墙提示，请允许 Node.js 访问专用网络。
 
-想从桌面直接打开：右键 `启动.cmd` → 发送到 → 桌面快捷方式。
+---
 
-### 手机上用
+## 核心功能模块（以「周」为单位）
 
-服务监听所有网卡，手机连**同一个 WiFi** 就能打开，不用装任何东西：
+| 入口 | 核心能力 |
+| :--- | :--- |
+| **今日总览** | 聚合今日任务、本周成功 / 支出 / SOP 与复盘进度；支持快速新增任务与「顺手记一笔」 |
+| **任务管理** | 收件箱 / 今天 / 全部视图筛选；新建、完成、删除、排期与改期；未填日期自动归入收件箱 |
+| **财务管理** | 按周定额预算分六个口袋（吃饭 280 / 自由花 80 / 月卡 15 / 话费 25 / 储蓄 50 / 基金 50，配置位于 `src/constants.ts`）；支持按描述自动归类、大额月度支出「摊 4 周」按周分摊、前后翻周核对余额 |
+| **成功记录** | 记录每日具体成果、标星收藏与管理 |
+| **个人 SOP** | 创建与迭代个人标准流程卡（编辑自动升版本号）、逐步勾选执行、完成归档 |
+| **每周复盘** | 财务 / 成功 / SOP 三步闭环检查 + 最近 8 周走势柱状图；沉淀本周发现与下周唯一微调；支持翻看历史周复盘快照 |
 
-1. 电脑上跑 `npm start`（或 `npm run dev`），启动日志里会打印 `手机连同一 WiFi 可打开：http://192.168.x.x:3001`；开发模式看 Vite 打印的 `Network:` 那行，端口是 5173
-2. 手机浏览器输入这个地址
-3. 加到主屏：iPhone 用 Safari 打开 → 分享 → 「添加到主屏幕」；Android 用 Chrome → 右上角菜单 → 「添加到主屏幕」
+---
 
-加到主屏后是全屏打开，没有地址栏，图标是品牌渐变 + 深青清单。手机右下角常驻一个「记一笔」按钮，在任何页面都能点开记生活费：填金额、写一句花在哪，口袋按描述自动判断（跟财务页同一套关键词），留空就记「吃饭」。
+## 推荐每周工作流
 
-第一次在手机上打开时 Windows 可能弹防火墙提示，要选「允许访问」，否则手机连不上；也可以到「Windows 安全中心 → 防火墙和网络保护 → 允许应用通过防火墙」里手动放行 Node.js。
+1. **平时随手记**：任务进收件箱、花钱随手记一笔（手机右下角快捷入口）、做成的事记入成功记录。
+2. **每天早上**：打开「今日总览」，只安排当天能落地的任务，排不下的直接改期。
+3. **每周固定 20 分钟**：进入「每周复盘」，对照 8 周走势与三步清单核对账目，写下 1 条发现和下周只试的 1 个小调整。
+4. **定期备份**：点击「导出全部」将全量 JSON 保存到本机以外的安全位置。
 
-这不是云服务：电脑关机、休眠，或者手机不在同一 WiFi，都连不上。
+---
 
-## 现状（v1.0 · 2026-11-16）
+## 数据存储与备份机制
 
-六个入口全部可用，整站以「周」为单位：
+后端通过 `records(module, id, payload)` 统一存储 `sops` / `wins` / `tasks` / `finance` / `reviews` 五个集合，前端所有读写均经由 `/api/*`：
 
-| 入口 | 现在能做什么 |
-|---|---|
-| **今日总览** | 今天的任务、本周成功 / 支出 / SOP 和复盘进度集中在一页；可快速加今天的任务，也能「顺手记一笔」今天吃饭花的钱 |
-| **任务管理** | 收件箱 / 今天 / 全部筛选；新建、完成、删除、安排或改期；留空日期自动进收件箱 |
-| **财务管理** | 每周 500 生活费，先分进六个口袋（吃饭 280 / 自由花 80 / 月卡 15 / 话费 25 / 储蓄 50 / 基金 50）；记一笔按描述自动落口袋、随时可改；月卡话费这种一次付整月的选「摊 4 周」，按周摊进口袋；**按周**看总盘、已花、还剩和每个口袋余额；可前后翻周，记到别的周会自动跳过去；不收收入、不做账单导入 |
-| **成功记录** | 记具体小事、标 ★、删除 |
-| **个人 SOP** | 新建、修改自动升版本、逐步执行打勾、完成本次、删除 |
-| **每周复盘** | 财务 / 成功 / SOP 三步检查；自动汇总本周数据；页头有最近 8 周的走势；写下本周发现和下周唯一的小调整；**可往回翻看历史周的复盘**，往前的周不能填 |
+- **REST 接口**：`GET /api/state`、`POST /api/<module>`、`PUT /api/<module>/<id>`、`DELETE /api/<module>/<id>`
+- **全量导入导出**：`GET /api/export` 导出 `format: full, version: 3` 备份；`POST /api/import` 覆盖恢复前提供二次确认，并兼容旧版本分类自动映射
+- **按周自动快照**：每次写入后服务端自动在 `data/backups/my-life-os-<周一日期>.json` 写入整库兜底快照
+- **代码与数据隔离**：`data/` 已在 `.gitignore` 中排除，Git 仅管理源码，数据备份请以「导出全部」为准
 
-财务口径：
+---
 
-- 金额写死在 `src/constants.ts` 的 `WEEKLY_PLAN`，每周一样，界面上不能改
-- 月卡是二游月卡：鸣潮 + 异环，各 30/月，约 15/周；话费 100/月 = 25/周
-- 储蓄和基金也算进「已花」；摊分后的「还剩」是预算口径，不是钱包余额
+## 目录结构
 
-## 一周怎么走
-
-1. **平时随手记**：任务丢收件箱，花钱记一笔（手机上点右下角「记一笔」，不必开电脑），做成什么就记一条成功记录。
-2. **每天早上**：看「今日总览」，只挑今天排得下的事；排不下就在任务里改期。
-3. **每周固定 20 分钟**：进入「每周复盘」，先看页头的 8 周走势，再三步各扫一眼，写下 1 个发现和下周只试的 1 个小调整。
-4. **对账**：复盘时看「财务」这一周花了多少、每个口袋还剩多少；漏掉的流水当场补齐。
-5. **顺手备份**：点「导出全部」，把 JSON 存到项目之外。
-
-## 数据与备份
-
-后端把所有数据放进一张 `records(module, id, payload)` 表，五个集合：`sops` / `wins` / `tasks` / `finance` / `reviews`。前端不直接碰数据库，全部通过 `/api/*` 读写。
-
-- `GET /api/state` 一次拿全部；`POST /api/<模块>` 新增；`PUT /api/<模块>/<id>` 局部更新；`DELETE /api/<模块>/<id>` 删除
-- `GET /api/export` 导出全量 JSON；`POST /api/import` 恢复，会**覆盖**当前全部数据
-- 导入前会弹一次确认，说明会替换哪几个集合、并建议先「导出全部」；点取消则数据库一行不动
-- 备份格式仍是 `format: full, version: 3`，旧版「导出全部」的 JSON 可以直接导入；旧分类（餐饮/交通/…）自动映射到口袋，旧「收入」流水会被过滤
-- 服务端每次写入后会在 `data/backups/` 留一份**按周的整库快照**（`my-life-os-<那周周一>.json`，一周一个文件、每周覆盖）。这是误删、坏导入之后的兜底，但它还在项目里，不等于异地备份
-- 数据库不是备份：误删、磁盘故障、换机器都可能丢；「导出全部」才是
-- 代码有 git 版本历史（`.git` 在项目根），`data/` 被 `.gitignore` 排除——**git 只记录代码，不备份你的数据**，两套机制互不替代
-
-## 视觉与设计约定
-
-- 品牌渐变 `#CFFFBD` → `#B9DFFF`，半透明白玻璃卡片浮在渐变上，深墨偏青文字
-- 强调色深青 `#0F5C57`；红色只留给删除 / 逾期 / 错误；颜色集中在 `src/styles.css` 的 `:root`
-- 字体：思源宋体标题、思源黑体正文、IBM Plex Mono 数字；在线加载失败自动降级
-- 六个入口、数据键名、备份格式保持不变；新增模块要同时接入总览、复盘和全量备份
-- `F:\my-life-os`（文本系统）由 Qoder 侧维护，本项目不要动它
-
-## 文件
-
-根目录只放配置和入口，文档与历史都收进 `docs/`：
-
-```
+```text
 my-life-os-app/
-├── src/         前端：App 外壳、六个页面、样式、工具与单元测试
-├── server/      Node 后端：SQLite、REST API、按周快照、静态托管
-├── public/      PWA manifest 与主屏图标（构建时原样复制到 dist）
-├── scripts/     工具脚本（生成主屏图标）
-├── docs/        开发日志、设计稿、迁移前的旧版
-├── data/        数据库与自动快照（不进仓库）
-└── dist/        构建产物（不进仓库）
+├── src/                  # React 19 前端（六个视图组件、API 层、工具函数与单元测试）
+├── server/               # Node.js 后端（SQLite 建表、REST API、按周快照、静态托管）
+├── public/               # PWA manifest 与 4 种尺寸主屏图标
+├── scripts/              # 零依赖手写 PNG 图标生成脚本（make-icons.mjs）
+├── docs/                 # 开发日志、历史设计稿与早期原生版存档（docs/legacy/）
+├── 启动.cmd              # Windows 一键构建并启动脚本
+├── data/                 # 运行时 SQLite 数据库与自动快照（.gitignore 忽略）
+└── dist/                 # 生产构建产物（.gitignore 忽略）
 ```
 
-| 文件 | 说明 |
-|---|---|
-| `src/App.tsx` | 应用外壳、六个入口切换、数据读写与备份入口 |
-| `src/constants.ts` | 每周生活费计划、模块文案 |
-| `src/utils.ts` | 日期 / 金额 / 分类 / 摊分算法 |
-| `src/utils.test.ts` | 上述算法的单元测试（`npm test`） |
-| `src/api.ts` | 前端调用后端的唯一入口 |
-| `src/components/` | 六个页面组件与弹窗，`QuickSpend.tsx` 是手机端底部「记一笔」 |
-| `src/styles.css` | 全部样式与设计变量 |
-| `public/manifest.webmanifest` | PWA manifest：名称、图标、独立窗口打开 |
-| `public/icons/` | 主屏图标四种尺寸（512 / 192 / 180 / 32） |
-| `scripts/make-icons.mjs` | 生成图标的零依赖脚本（手写 PNG，`npm run icons`） |
-| `server/index.mjs` | SQLite 建表、REST API、按周自动快照、生产静态托管 |
-| `data/mylifeos.db` | 本机数据库（首次启动自动生成） |
-| `data/backups/` | 服务端自动写的按周快照（误删时的兜底） |
-| `启动.cmd` | 双击启动：构建最新版、起服务、打开浏览器 |
-| `README.md` | 这份文件：怎么跑、怎么用、边界在哪 |
-| `docs/开发日志.md` | 每次开发做了什么（换会话接手先看它） |
-| `docs/设计稿.md` | 早期功能设计稿（健康 / 想法两节已废弃，以 README 与代码为准） |
-| `docs/legacy/` | 迁移前的原生 HTML/CSS/JS 版本，仅供查阅，不再运行 |
+---
 
-## 当前边界
+## 设计边界与开发约定
 
-- 没有账号、没有云同步；手机能通过同一 WiFi 访问，但电脑关机就连不上，数据始终在本机数据库里
-- 任务是一层清单，没有子任务 / 重复任务 / 提醒
-- 财务没有收入概念，不做账单导入、不做预算预测、不做跨周趋势
-- 复盘保留每周快照，可以逐周往回翻看；页头有最近 8 周的走势（支出 / 完成任务 / 成功记录），只看这 8 周，不做更长区间和历史导出
+- **刻意保持克制**：纯本地优先，无账号体系与云同步；任务为单层清单；财务专注生活费预算口径，不做复杂多账户与账单导入。
+- **开发规范**：
+  - 所有持久化数据统一走 `/api/*`，前端不引入 `localStorage` 存业务数据。
+  - 修改数据结构时需同步检查 `server/index.mjs` 标准化逻辑、`src/types.ts` 类型定义与导入兼容。
+  - 主题色与样式变量集中在 `src/styles.css` 的 `:root`（品牌渐变 `#CFFFBD → #B9DFFF`，强调色深青 `#0F5C57`）。
+  - 提交代码前请确保 `npm run build && npm test` 通过。
 
-## 继续开发（含换会话接手）
+## 开源许可
 
-新会话第一句话可以直接发：
-
-> 项目在 F:\my-life-os-app，先读 README.md、docs/开发日志.md。这是 React + TypeScript + Vite + Node + SQLite 的全栈版 my-life-os，先确认六个入口和数据库，再继续。
-
-开发约定：
-
-- 改完一轮就提交一次：`git add -A && git commit -m "做了什么"`。`.gitignore` 已排除 `node_modules` / `dist` / `data` / `.workbuddy`，不用担心误传
-- 所有数据走 `/api/*`，前端不要重新引入 localStorage
-- 改数据结构时同时检查 `server/index.mjs` 的标准化、前端类型和备份导入
-- 界面用中文；颜色集中在 `src/styles.css` 的 `:root`
-- 每个模块都要有空白、错误、禁用状态，不能只做「正常路径」
+本项目采用 [MIT License](./LICENSE) 开源。
