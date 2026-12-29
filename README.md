@@ -79,10 +79,8 @@ npm run icons        # 零依赖重新生成 PWA 主屏图标
 
 ## 视觉与配色
 
-- 柔光渐变背景（两角弥漫 + 对角过渡）配半透明白玻璃卡片与深墨文字；样式变量集中在 `src/styles.css` 的 `:root` 与各 `[data-theme]` 块。
-- 内置 5 套浅色配色：**青瓷薄荷**（默认）、**清茶青瓷**、**冰川杏光**、**紫藤珍珠**、**玫瑰晨雾**，定义在 `src/themes.ts`。
-- 侧栏底部（窄屏在模块条下方）有色板圆点可一键切换，外观偏好保存在浏览器 `localStorage`（`mylifeos-theme`），业务数据仍只存 SQLite。
-- 字体：思源宋体标题、思源黑体正文、IBM Plex Mono 数字（在线加载失败自动降级）；红色仅用于删除、逾期与超支提示。
+- 单一主题「青瓷薄荷」（色卡取自素材库 Mint Porcelain：`#EAF4F0` / `#96DDD0` / `#D8EED8` / 深青 `#0F5C57`），柔光渐变背景配半透明白玻璃底色，无阴影、无框套框。
+- 样式变量集中在 `src/styles.css` 的 `:root`；字体为思源宋体标题、思源黑体正文、IBM Plex Mono 数字（在线加载失败自动降级）；红色仅用于删除、逾期与超支提示。
 
 ---
 
@@ -113,7 +111,8 @@ my-life-os-app/
 ├── src/                  # React 19 前端（六个视图组件、API 层、配色主题、工具函数与单元测试）
 ├── server/               # Node.js 后端（SQLite 建表、REST API、按周快照、静态托管与接口测试）
 ├── public/               # PWA manifest 与 4 种尺寸主屏图标
-├── scripts/              # 零依赖手写 PNG 图标生成脚本（make-icons.mjs）
+├── scripts/              # 图标生成脚本与 .tmp 定时清理脚本
+├── .tmp/                 # 截图、验证脚本等临时文件（不进 git，自动清理）
 ├── docs/                 # 开发日志、历史设计稿与早期原生版存档（docs/legacy/）
 ├── 启动.cmd              # Windows 一键构建并启动脚本
 ├── data/                 # 运行时 SQLite 数据库与自动快照（.gitignore 忽略）
@@ -129,6 +128,8 @@ my-life-os-app/
   - 所有持久化业务数据统一走 `/api/*`，不在 `localStorage` 存业务数据。
   - 修改数据结构时需同步检查 `server/index.mjs` 标准化逻辑、`src/types.ts` 类型定义与导入兼容。
   - 样式颜色集中在 `src/styles.css` 的 `:root` 与各 `[data-theme]` 配色块。
+  - 截图、验证脚本等临时文件统一放在项目 `.tmp/`（不要写到 `F:\tmp` 或系统 Temp），`.tmp` 已加入 `.gitignore`。
+  - 清理是自动的：后端启动时清一次，之后每 24 小时清一次 `scripts/clean-tmp.mjs`，删掉 `.tmp` 里超过 7 天的文件并写 `cleanup.log`（正在占用而删不掉的文件会跳过）；也可手动跑 `node scripts/clean-tmp.mjs`。
   - 提交代码前请确保 `npm run build && npm test` 通过（CI 亦执行这两项）。
 
 ## 开源许可

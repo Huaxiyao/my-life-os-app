@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -295,6 +296,13 @@ if (isMain) {
       .map((net) => net.address);
     for (const address of lan) console.log(`手机连同一 WiFi 可打开：http://${address}:${port}`);
   });
+
+  const cleanScript = path.join(here, '..', 'scripts', 'clean-tmp.mjs');
+  const runCleanup = () => {
+    execFile(process.execPath, [cleanScript, ...(process.env.MYLIFEOS_TMP_DIR ? ['--dir', process.env.MYLIFEOS_TMP_DIR] : [])], () => {});
+  };
+  runCleanup();
+  setInterval(runCleanup, 24 * 3600 * 1000).unref();
 }
 
 export { server };

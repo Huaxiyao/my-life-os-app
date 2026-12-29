@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Modal } from './Common';
-import { fmtShort, nowIso, uid } from '../utils';
+import { nowIso, uid } from '../utils';
 import type { Sop } from '../types';
 
 interface Props {
@@ -30,8 +30,6 @@ export default function SopsView({ sops, notify, add, patch, remove }: Props) {
   const [error, setError] = useState('');
   const stepQueue = useRef<Record<string, Promise<Sop | null> | undefined>>({});
 
-  const totalRuns = sops.reduce((sum, sop) => sum + (sop.runCount || 0), 0);
-
   function queueStep(sop: Sop, task: (last: Sop | null) => Promise<Sop | null>): Promise<Sop | null> {
     const previous = (stepQueue.current[sop.id] ?? Promise.resolve<Sop | null>(null)).catch(() => null);
     const run = previous.then(task);
@@ -57,7 +55,7 @@ export default function SopsView({ sops, notify, add, patch, remove }: Props) {
     const steps = form.steps.split('\n').map((step) => step.trim()).filter(Boolean);
     if (!name) return setError('先给这张流程卡起个名字。');
     if (!trigger) return setError('写一个明确的触发时间或场景。');
-    if (steps.length < 3 || steps.length > 6) return setError(`步骤需要 3–6 行：每行一步，现在写了 ${steps.length} 步。`);
+    if (steps.length < 3 || steps.length > 6) return setError(`步骤需要 3–6 行，现在写了 ${steps.length} 行。`);
     if (!doneWhen) return setError('补一句完成标准，知道什么时候可以收工。');
 
     const now = nowIso();
@@ -67,14 +65,13 @@ export default function SopsView({ sops, notify, add, patch, remove }: Props) {
         version: editing.version + 1, checkedSteps: [], updatedAt: now,
       }));
       if (!saved) return;
-      notify(`已保存，流程升级到 v${editing.version + 1}`);
+      notify('已保存新版本');
     } else {
       const saved = await add('sops', {
         id: uid(), name, trigger, steps, doneWhen, version: 1, runCount: 0,
         lastCompletedAt: null, checkedSteps: [], createdAt: now, updatedAt: now,
       });
       if (!saved) return;
-      notify('新的 SOP 已建好，接下来照着走');
     }
     setEditing(null);
   }
@@ -93,75 +90,75 @@ export default function SopsView({ sops, notify, add, patch, remove }: Props) {
   }
 
   async function completeRun(sop: Sop) {
-    if (sop.checkedSteps.length !== sop.steps.length) return notify('还有步骤没打勾，先走完再收工');
+    if (sop.checkedSteps.length !== sop.steps.length) return notify('还有步骤没打勾');
     const saved = await queueStep(sop, () => patch('sops', sop.id, {
-      runCount: sop.runCount + 1, lastCompletedAt: nowIso(), checkedSteps: [],
+      runCount: (sop.runCount || 0) + 1, lastCompletedAt: nowIso(), checkedSteps: [],
     }));
     if (!saved) return;
     setOpenId(null);
-    notify('本次完成，执行次数 +1');
+    notify('这次走完了');
   }
 
   async function removeSop(sop: Sop) {
-    if (!window.confirm(`删除「${sop.name}」？执行次数也会一起删除，建议先导出备份。`)) return;
+    if (!window.confirm(`删除「${sop.name}」？`)) return;
     if (!await remove('sops', sop.id)) return;
     if (openId === sop.id) setOpenId(null);
-    notify('已删除这张 SOP');
   }
 
   return (
     <section className="module-view" aria-label="个人 SOP">
-      <div className="module-toolbar">
-        <p className="stats-line">{sops.length ? `${String(sops.length).padStart(2, '0')} 张流程卡 / 累计执行 ${totalRuns} 次` : '还没有流程卡 / 先从一件重复的事开始'}</p>
-        <button className="btn btn-primary" type="button" onClick={() => openEditor()}><span aria-hidden="true">＋</span> 新建 SOP</button>
+      <div className="toolbar-line">
+        <span className="quiet-text">{sops.length ? `${sops.length} 张流程卡` : ''}</span>
+        <button className="btn btn-primary" type="button" onClick={() => openEditor()}>新建 SOP</button>
       </div>
 
       <div className="sop-list">
-        {sops.map((sop, index) => {
+        {sops.map((sop) => {
           const running = openId === sop.id;
           const done = sop.checkedSteps.length;
           return (
-            <article className={`sop-card${running ? ' is-running' : ''}`} key={sop.id}>
-              <div className="sop-card-top">
-                <span className="sop-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-                <div>
-                  <div className="sop-title-row"><h2>{sop.name}</h2><span className="version-badge">v{sop.version}</span></div>
-                  <p className="sop-updated">最后修改 {fmtShort(sop.updatedAt || sop.createdAt)}</p>
+            <article className={`sop-item${running ? ' is-running' : ''}`} key={sop.id}>
+              <div className="sop-head">
+                <div className="sop-head-copy">
+                  <h2>{sop.name}</h2>
+                  <p className="sop-when">到「{sop.trigger}」的时候开始</p>
                 </div>
-                <div className="sop-card-actions">
+                <div className="sop-head-actions">
                   <button className="text-btn" type="button" onClick={() => openEditor(sop)}>修改</button>
-                  <button className="text-btn danger" type="button" onClick={() => void removeSop(sop)}>删除</button>
+                  <button className={`btn ${running ? 'btn-ghost' : 'btn-primary'}`} type="button" aria-expanded={running} onClick={() => setOpenId(running ? null : sop.id)}>
+                    {running ? '收起' : '照着做'}
+                  </button>
                 </div>
               </div>
-              <dl className="sop-facts">
-                <div className="sop-fact"><dt>WHEN / 触发条件</dt><dd>{sop.trigger}</dd></div>
-                <div className="sop-fact"><dt>DONE / 完成标准</dt><dd>{sop.doneWhen}</dd></div>
-              </dl>
-              <div className="sop-run-bar">
-                <div className="run-meta"><span>{sop.steps.length} 个步骤</span><span>已完成 <strong>{String(sop.runCount || 0).padStart(2, '0')}</strong> 次</span></div>
-                <button className={`btn ${running ? 'btn-ghost' : 'btn-secondary'}`} type="button" aria-expanded={running} onClick={() => setOpenId(running ? null : sop.id)}>
-                  {running ? '收起流程 ↑' : '开始执行 →'}
-                </button>
-              </div>
+
+              {!running && (
+                <div className="sop-flow" aria-label="流程预览">
+                  {sop.steps.map((step, i) => (
+                    <span className="sop-flow-node" key={i} title={step}>{step}</span>
+                  ))}
+                </div>
+              )}
+
               {running && (
                 <div className="sop-runner">
-                  <div className="runner-heading"><h3>本次执行</h3><span className="run-progress">{String(done).padStart(2, '0')} / {String(sop.steps.length).padStart(2, '0')}</span></div>
                   <ol className="step-list">
-                    {sop.steps.map((step, stepIndex) => (
-                      <li className={`step-item${sop.checkedSteps.includes(stepIndex) ? ' is-checked' : ''}`} key={stepIndex}>
-                        <label>
-                          <input type="checkbox" checked={sop.checkedSteps.includes(stepIndex)} aria-label={`步骤 ${stepIndex + 1}：${step}`} onChange={(e) => void toggleStep(sop, stepIndex, e.target.checked)} />
-                          <span className="step-text">{step}</span>
-                        </label>
-                      </li>
-                    ))}
+                    {sop.steps.map((step, stepIndex) => {
+                      const checked = sop.checkedSteps.includes(stepIndex);
+                      return (
+                        <li className={`step-item${checked ? ' is-checked' : ''}`} key={stepIndex}>
+                          <label>
+                            <input type="checkbox" checked={checked} aria-label={`步骤 ${stepIndex + 1}：${step}`} onChange={(e) => void toggleStep(sop, stepIndex, e.target.checked)} />
+                            <span className="step-check-dot" aria-hidden="true">{checked ? '✓' : stepIndex + 1}</span>
+                            <span className="step-text">{step}</span>
+                          </label>
+                        </li>
+                      );
+                    })}
                   </ol>
+                  <p className="sop-done-line">走完的标准：{sop.doneWhen}</p>
                   <div className="run-complete-bar">
-                    <p className="last-run">{sop.lastCompletedAt ? `上次完成：${fmtShort(sop.lastCompletedAt)}` : '第一次走完，就算流程真正开始运转。'}</p>
-                    <div>
-                      <button className="btn btn-ghost" type="button" onClick={() => void clearSteps(sop)}>清空打勾</button>
-                      <button className="btn btn-primary complete-run" type="button" disabled={done !== sop.steps.length} onClick={() => void completeRun(sop)}>完成本次</button>
-                    </div>
+                    <button className="text-btn" type="button" onClick={() => void clearSteps(sop)}>重新打勾</button>
+                    <button className="btn btn-primary" type="button" disabled={done !== sop.steps.length} onClick={() => void completeRun(sop)}>完成本次</button>
                   </div>
                 </div>
               )}
@@ -169,28 +166,27 @@ export default function SopsView({ sops, notify, add, patch, remove }: Props) {
           );
         })}
       </div>
+
       {sops.length === 0 && (
-        <div className="empty-state">
-          <span className="empty-index" aria-hidden="true">00</span>
-          <div>
-            <p className="eyebrow">YOUR FIRST SOP</p>
-            <h2>把第一件重复的事，写成流程</h2>
-            <p>只要四样：名称、触发条件、3–6 个步骤、完成标准。先写粗一点，用不顺了再改。</p>
-            <button className="btn btn-secondary" type="button" onClick={() => openEditor(undefined, true)}>填入学习 SOP 示例</button>
-          </div>
+        <div className="blank-hero">
+          <p>总有一件事你每次都在重新想：睡前怎么收心、学习怎么开场。把它固定成 3–6 步，下次照着勾就行。</p>
+          <button className="btn btn-secondary" type="button" onClick={() => openEditor(undefined, true)}>拿「每日学习」举个例子</button>
         </div>
       )}
 
-      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} kicker="SOP EDITOR / 流程卡" title={editing && editing !== 'new' ? '修改 SOP' : '新建 SOP'}>
+      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={editing && editing !== 'new' ? '修改 SOP' : '新建 SOP'}>
         <form onSubmit={saveEditor}>
-          <div className="form-field"><label htmlFor="sopName">名称</label><input id="sopName" type="text" maxLength={40} placeholder="例：每日学习 SOP" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-          <div className="form-field"><label htmlFor="sopTrigger">触发条件</label><input id="sopTrigger" type="text" maxLength={100} placeholder="时间或场景信号，例：每天 20:00 坐到桌前" value={form.trigger} onChange={(e) => setForm({ ...form, trigger: e.target.value })} /></div>
-          <div className="form-field"><label htmlFor="sopSteps">执行步骤</label><textarea id="sopSteps" rows={6} placeholder={'每行一步，例如：\n打开昨天的笔记\n学 25 分钟，只啃一个知识点\n练 15 分钟\n写 3 行笔记并标进度'} value={form.steps} onChange={(e) => setForm({ ...form, steps: e.target.value })} /><small>每行一步，写 3–6 步；具体到不用临时做决定。</small></div>
-          <div className="form-field"><label htmlFor="sopDoneWhen">完成标准</label><textarea id="sopDoneWhen" rows={2} maxLength={200} placeholder="怎样算做完？例：笔记多了 3 行，并且练习有产出" value={form.doneWhen} onChange={(e) => setForm({ ...form, doneWhen: e.target.value })} /></div>
+          <div className="form-field"><label htmlFor="sopName">名字</label><input id="sopName" type="text" maxLength={40} placeholder="例：睡前收心" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+          <div className="form-field"><label htmlFor="sopTrigger">什么时候开始</label><input id="sopTrigger" type="text" maxLength={100} placeholder="时间或场景，例：晚上躺上床前" value={form.trigger} onChange={(e) => setForm({ ...form, trigger: e.target.value })} /></div>
+          <div className="form-field"><label htmlFor="sopSteps">按顺序做什么</label><textarea id="sopSteps" rows={6} placeholder={'一行一步，写 3–6 行，例如：\n把手机放到客厅充电\n洗漱、换上睡衣\n在床上读 10 页纸质书'} value={form.steps} onChange={(e) => setForm({ ...form, steps: e.target.value })} /></div>
+          <div className="form-field"><label htmlFor="sopDoneWhen">做到什么程度算完</label><input id="sopDoneWhen" type="text" maxLength={200} placeholder="例：关灯躺下时没再看手机" value={form.doneWhen} onChange={(e) => setForm({ ...form, doneWhen: e.target.value })} /></div>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="dialog-actions">
             <button className="btn btn-ghost" type="button" onClick={() => setEditing(null)}>取消</button>
-            <button className="btn btn-primary" type="submit">{editing && editing !== 'new' ? `保存并升级到 v${editing.version + 1}` : '保存 SOP'}</button>
+            {editing && editing !== 'new' && (
+              <button className="text-btn danger" type="button" onClick={() => { const target = editing; setEditing(null); void removeSop(target); }}>删除这张</button>
+            )}
+            <button className="btn btn-primary" type="submit">保存</button>
           </div>
         </form>
       </Modal>

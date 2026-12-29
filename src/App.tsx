@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createItem, deleteItem, getExport, getState, importBackup, updateItem } from './api';
 import { MODULE_COPY } from './constants';
 import { currentWeekBounds, dateKey, todayStr } from './utils';
-import { applyTheme, readInitialTheme, THEMES, type ThemeKey } from './themes';
 import type { AppData, Collection, ModuleName, Review, Task } from './types';
 import HomeView from './components/HomeView';
 import TasksView from './components/TasksView';
@@ -14,13 +13,31 @@ import QuickSpend from './components/QuickSpend';
 
 const EMPTY: AppData = { sops: [], wins: [], tasks: [], finance: [], reviews: [] };
 
-const NAV: { key: ModuleName; index: string; label: string; hint: string }[] = [
-  { key: 'home', index: '00', label: '今日总览', hint: '先看这一页，再决定做什么' },
-  { key: 'tasks', index: '01', label: '任务管理', hint: '今天只看排得下的事' },
-  { key: 'finance', index: '02', label: '财务管理', hint: '先记全，再谈优化' },
-  { key: 'wins', index: '03', label: '成功记录', hint: '把已做到的事攒成证据' },
-  { key: 'sops', index: '04', label: '个人 SOP', hint: '重复的事，少费一点脑' },
-  { key: 'review', index: '05', label: '每周复盘', hint: '整个系统只靠这一步串起来' },
+function NavIcon({ name }: { name: ModuleName }) {
+  const common = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+  switch (name) {
+    case 'home':
+      return <svg {...common}><circle cx="12" cy="12" r="4.2" /><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M18.4 5.6l-1.5 1.5M7.1 16.9l-1.5 1.5" /></svg>;
+    case 'tasks':
+      return <svg {...common}><path d="M9 11.5l2.5 2.5L17 8.5" /><circle cx="12" cy="12" r="8.5" /></svg>;
+    case 'finance':
+      return <svg {...common}><circle cx="12" cy="12" r="8.5" /><path d="M8.5 8.5L12 12l3.5-3.5M12 12v5M9 12h6M9 14.5h6" /></svg>;
+    case 'wins':
+      return <svg {...common}><path d="M12 3.6l2.5 5.1 5.6.8-4 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4-4 5.6-.8z" /></svg>;
+    case 'sops':
+      return <svg {...common}><path d="M4.5 10a7.5 7.5 0 0112.7-4.8L20 8M20 3.5V8h-4.5M19.5 14a7.5 7.5 0 01-12.7 4.8L4 16M4 20.5V16h4.5" /></svg>;
+    case 'review':
+      return <svg {...common}><path d="M4.5 19a8.5 8.5 0 1115 0" /><path d="M12 14.5l4-4.5" /><circle cx="12" cy="14.5" r="1.2" /></svg>;
+  }
+}
+
+const NAV: { key: ModuleName; label: string }[] = [
+  { key: 'home', label: '今日总览' },
+  { key: 'tasks', label: '任务管理' },
+  { key: 'finance', label: '财务管理' },
+  { key: 'wins', label: '成功记录' },
+  { key: 'sops', label: '个人 SOP' },
+  { key: 'review', label: '每周复盘' },
 ];
 
 export default function App() {
@@ -28,22 +45,18 @@ export default function App() {
   const [module, setModule] = useState<ModuleName>('home');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
-  const [theme, setTheme] = useState<ThemeKey>(readInitialTheme);
   const timer = useRef<number | undefined>(undefined);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
-
-  useEffect(() => {
+    try { window.localStorage.removeItem('mylifeos-theme'); } catch {}
     getState()
       .then((state) => setData(state))
       .catch((err: Error) => setError(err.message));
   }, []);
 
   useEffect(() => {
-    document.title = MODULE_COPY[module].documentTitle;
+    document.title = `my-life-os · ${MODULE_COPY[module].title}`;
   }, [module]);
 
   const notify = useCallback((message: string) => {
@@ -133,112 +146,87 @@ export default function App() {
 
   const importAll = useCallback(async (file: File) => {
     const confirmed = window.confirm(
-      `导入会用「${file.name}」里的数据覆盖现在全部内容：任务、财务、成功记录、SOP、每周复盘都会被替换掉。\n\n建议先点「导出全部」留一份备份。确定继续吗？`,
+      `导入会用「${file.name}」里的数据覆盖现在全部内容：任务、财务、成功记录、SOP、每周复盘都会被替换掉。\n\n建议先备份。确定继续吗？`,
     );
     if (!confirmed) return;
     try {
       const payload = JSON.parse(await file.text());
       const state = await importBackup(payload);
       setData(state);
-      notify('备份已导入，数据已更新');
+      notify('备份已导入');
     } catch (err) {
       notify(`导入失败：${(err as Error).message}`);
     }
   }, [notify]);
 
-  const review = data.reviews.find((item) => item.weekStart === currentWeekBounds().start);
-  const reviewDone = review?.doneSteps.length || 0;
   const openToday = data.tasks.filter((task: Task) => !task.done && task.when && task.when.slice(0, 10) <= todayStr()).length;
+  const reviewDone = data.reviews.find((item) => item.weekStart === currentWeekBounds().start)?.doneSteps.length || 0;
+  const counts: Partial<Record<ModuleName, number | string>> = {
+    tasks: openToday || '',
+    review: reviewDone < 3 ? `${reviewDone}/3` : '',
+  };
 
   if (error) {
     return (
       <div className="loading-screen">
         <h1>连不上本地服务</h1>
         <p>{error}</p>
-        <p>请先运行 <code>npm run dev</code>，再从 Vite 给出的地址打开。</p>
+        <p>先运行 <code>npm run dev</code>，再从终端给出的地址打开。</p>
       </div>
     );
   }
 
   const copy = MODULE_COPY[module];
-  const states: Partial<Record<ModuleName, string>> = {
-    tasks: `${openToday} 件`,
-    sops: `${data.sops.length} 张`,
-    review: `${reviewDone} / 3`,
-  };
+  const now = new Date();
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <div className="brand" aria-label="my-life-os">
-          <div className="brand-mark" aria-hidden="true">m<span>/</span></div>
-          <div>
-            <p className="brand-name">my-life-os</p>
-            <p className="brand-tag">把日子过成可迭代的小系统</p>
-          </div>
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">m</span>
+          <span className="brand-name">my-life-os</span>
         </div>
         <nav className="module-nav" aria-label="功能模块">
-          <p className="nav-label">MY SYSTEM / 我的系统</p>
           {NAV.map((item) => (
             <button
               key={item.key}
-              className={`nav-item${module === item.key ? ' active' : ''}${item.key === 'review' ? ' nav-review' : ''}`}
+              className={`nav-item${module === item.key ? ' active' : ''}`}
               type="button"
               onClick={() => setModule(item.key)}
               aria-current={module === item.key ? 'page' : undefined}
             >
-              <span className="nav-index">{item.index}</span>
-              <span className="nav-copy">{item.label}<small>{item.hint}</small></span>
-              <span className="nav-state">{states[item.key] || (item.key === 'finance' ? '按周' : item.key === 'wins' ? '可用' : 'TODAY')}</span>
+              <NavIcon name={item.key} />
+              <span className="nav-label-text">{item.label}</span>
+              {counts[item.key] !== '' && counts[item.key] !== undefined && (
+                <span className={`nav-count${item.key === 'review' ? ' is-review' : ''}`}>{counts[item.key]}</span>
+              )}
             </button>
           ))}
         </nav>
-        <div className="palette-picker">
-          <p className="palette-label">配色 · 素材库</p>
-          <div className="palette-swatches" role="group" aria-label="界面配色">
-            {THEMES.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                className={`palette-dot${theme === item.key ? ' is-active' : ''}`}
-                style={{ background: `linear-gradient(135deg, ${item.swatches[1]} 0%, ${item.swatches[2]} 100%)` }}
-                title={item.source}
-                aria-label={item.name}
-                aria-pressed={theme === item.key}
-                onClick={() => setTheme(item.key)}
-              />
-            ))}
-          </div>
-          <p className="palette-name">{THEMES.find((item) => item.key === theme)?.name}</p>
-        </div>
-        <div className="local-note">
-          <span className="local-dot" aria-hidden="true" />
-          <div><strong>LOCAL SERVER</strong><p>数据存在本机 SQLite 数据库里</p></div>
+        <div className="backup-actions">
+          <button className="text-btn" type="button" onClick={() => fileInput.current?.click()}>导入备份</button>
+          <button className="text-btn" type="button" onClick={exportAll}>导出备份</button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void importAll(file);
+              event.target.value = '';
+            }}
+          />
         </div>
       </aside>
 
       <div className="workspace">
         <header className="topbar">
-          <div className="page-heading">
-            <p className="module-kicker">{copy.kicker}</p>
-            <h1>{copy.title}</h1>
-            <p className="module-description">{copy.description}</p>
-          </div>
-          <div className="top-actions" aria-label="数据备份">
-            <button className="btn btn-ghost" type="button" onClick={() => fileInput.current?.click()} title="从备份恢复">导入全部</button>
-            <button className="btn btn-ghost" type="button" onClick={exportAll} title="导出整个系统的备份">导出全部</button>
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".json,application/json"
-              hidden
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void importAll(file);
-                event.target.value = '';
-              }}
-            />
-          </div>
+          <h1>{copy.title}</h1>
+          <p className="topbar-meta">
+            <span>{now.getMonth() + 1}月{now.getDate()}日 · {['周日', '周一', '周二', '周三', '周四', '周五', '周六'][now.getDay()]}</span>
+          </p>
+          <p className="module-subtitle">{copy.subtitle}</p>
         </header>
 
         <main id="mainContent">
@@ -261,15 +249,10 @@ export default function App() {
             <ReviewView data={data} saveReview={saveReview} go={setModule} />
           )}
         </main>
-
-        <footer className="foot">
-          <span>四个模块靠每周 20 分钟复盘串成一个回路。</span>
-          <span>数据存在本机数据库，仍然要定期导出备份。</span>
-        </footer>
       </div>
 
       {toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}
-      {module !== 'review' && <QuickSpend add={add} notify={notify} />}
+      {module !== 'review' && module !== 'home' && module !== 'finance' && <QuickSpend add={add} notify={notify} />}
     </div>
   );
 }

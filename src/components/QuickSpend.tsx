@@ -50,7 +50,7 @@ export default function QuickSpend({ add, notify }: Props) {
       <button className="quick-spend-fab" type="button" onClick={() => setOpen(true)}>
         <span aria-hidden="true">＋</span> 记一笔
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} kicker="QUICK SPEND / 随手记" title="记一笔" className="spend-sheet">
+      <Modal open={open} onClose={() => setOpen(false)} title="记一笔" className="spend-sheet">
         <form onSubmit={submit}>
           <div className="form-field">
             <label htmlFor="sheetAmount">花了多少</label>
@@ -79,9 +79,7 @@ export default function QuickSpend({ add, notify }: Props) {
               onChange={(e) => setDesc(e.target.value)}
             />
           </div>
-          <p className="sheet-target">
-            将记到 <strong>{pocket}</strong> 口袋 · 今天 · 摊 1 周
-          </p>
+          <p className="sheet-target">归入「<strong>{pocket}</strong>」</p>
           <div className="dialog-actions">
             <button className="btn btn-ghost" type="button" onClick={() => setOpen(false)}>取消</button>
             <button className="btn btn-primary" type="submit">记下</button>

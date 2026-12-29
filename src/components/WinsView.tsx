@@ -13,67 +13,61 @@ interface Props {
 export default function WinsView({ wins, notify, add, patch, remove }: Props) {
   const [text, setText] = useState('');
   const [date, setDate] = useState(todayStr());
-  const starCount = wins.filter((item) => item.star).length;
+  const starred = wins.filter((item) => item.star).length;
 
   async function addWin(event: React.FormEvent) {
     event.preventDefault();
     const value = text.trim();
-    if (!value) return notify('先写一句已经做成的事');
+    if (!value) return;
     const saved = await add('wins', { id: uid(), text: value, happenedOn: date, createdAt: nowIso(), star: false });
     if (!saved) return;
     setText('');
     setDate(todayStr());
-    notify('记下了，这件小事算数');
   }
 
   async function removeWin(item: Win) {
     if (!window.confirm('删除这条成功记录？')) return;
-    if (!await remove('wins', item.id)) return;
-    notify('已删除这条记录');
+    await remove('wins', item.id);
   }
 
   return (
-    <section className="module-view" aria-label="成功记录">
-      <form className="composer paper-panel" onSubmit={addWin}>
-        <label className="field-label" htmlFor="inputText">今天做成了什么？</label>
-        <textarea id="inputText" rows={3} maxLength={500} placeholder="写一句具体事实。例：今天独立调通了 flex 居中" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => {
+    <section className="module-view wins-view" aria-label="成功记录">
+      <form className="win-compose" onSubmit={addWin}>
+        <label className="sr-only" htmlFor="inputText">做成了什么</label>
+        <textarea id="inputText" rows={2} maxLength={500} placeholder="今天做成了哪件小事？只写已经做到的，比如「把卡了三天的报错调通了」" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void addWin(e); }
         }} />
-        <div className="composer-row">
-          <label className="date-label" htmlFor="inputDate">发生日期
-            <input id="inputDate" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </label>
+        <div className="win-compose-bar">
+          <input aria-label="发生日期" className="date-inline" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           <button className="btn btn-primary" type="submit">记下来</button>
         </div>
-        <p className="composer-hint">小事也算。只写“已做到”，不写“应该做到”。Enter 提交，Shift + Enter 换行。</p>
       </form>
 
-      <div className="module-toolbar wins-toolbar">
-        <p className="stats-line">{wins.length ? `${String(wins.length).padStart(2, '0')} 条记录 / 标 ★ ${starCount} 条` : '00 条记录 / 第一条小事也算'}</p>
-        <p className="toolbar-note">每周挑 3 条最打动自己的标 ★</p>
-      </div>
+      {wins.length > 0 && (
+        <div className="list-meta-line">
+          <span>点星标出这周最想记住的几件</span>
+          <span className="quiet-text">标了星 {starred} 条</span>
+        </div>
+      )}
 
       <div className="win-list">
         {wins.map((item) => (
-          <article className={`win-item${item.star ? ' starred' : ''}`} key={item.id}>
-            <button className={`star-btn${item.star ? ' on' : ''}`} type="button" aria-label={item.star ? '取消标星' : '标星'} onClick={() => void patch('wins', item.id, { star: !item.star })}>{item.star ? '★' : '☆'}</button>
+          <article className={`win-row${item.star ? ' is-starred' : ''}`} key={item.id}>
+            <button className={`star-btn${item.star ? ' on' : ''}`} type="button" aria-label={item.star ? '取消标星' : '标星'} aria-pressed={item.star} onClick={() => void patch('wins', item.id, { star: !item.star })}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill={item.star ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3.6l2.5 5.1 5.6.8-4 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4-4 5.6-.8z" />
+              </svg>
+            </button>
             <div className="win-body">
               <p className="win-text">{item.text}</p>
-              <p className="win-meta">发生 {fmtShort(item.happenedOn)} / 记于 {fmtShort(item.createdAt)}</p>
+              <span className="quiet-text">{fmtShort(item.happenedOn)}</span>
             </div>
-            <button className="text-btn danger" type="button" onClick={() => void removeWin(item)}>删除</button>
+            <button className="text-btn danger subtle" type="button" onClick={() => void removeWin(item)}>删除</button>
           </article>
         ))}
       </div>
       {wins.length === 0 && (
-        <div className="empty-state compact">
-          <span className="empty-index" aria-hidden="true">00</span>
-          <div>
-            <p className="eyebrow">SMALL WINS COUNT</p>
-            <h2>第一条，不用等到很厉害才写</h2>
-            <p>「坚持学习第 10 天」可以，「今天独立解决一个报错」也可以。</p>
-          </div>
-        </div>
+        <p className="blank-line">还没有记录。不用等到做出大事——「今天按时起来吃了早饭」就值得写第一句。</p>
       )}
     </section>
   );

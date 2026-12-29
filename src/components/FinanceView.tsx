@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { POCKETS, WEEKLY_PLAN } from '../constants';
 import {
-  addDays, classifyFinance, currentWeekBounds, dateKey, financeTrendSummary, fmtShort, formatMoney,
-  getWeekNumber, nowIso, parseDateKey, todayStr, uid, weekBoundsOf, weekFinanceRows,
-  weekFinanceTotal, weekStartKey, weeklySeries,
+  addDays, classifyFinance, currentWeekBounds, dateKey, fmtShort, formatMoney,
+  nowIso, parseDateKey, todayStr, uid, weekBoundsOf, weekFinanceRows, weekFinanceTotal, weekStartKey, weeklySeries,
 } from '../utils';
 import type { AppData, Collection, Finance } from '../types';
+import { WeekSwitch } from './Common';
 
 interface Props {
   data: AppData;
@@ -32,26 +32,28 @@ export default function FinanceView({ data, notify, add, patch, remove }: Props)
   const isCurrentWeek = activeWeek === thisWeek;
 
   const spentByPocket: Record<string, number> = {};
+  POCKETS.forEach((name) => { spentByPocket[name] = 0; });
   data.finance.forEach((entry) => {
-    const weekIndex = Math.round(
+    const diffWeeks = Math.round(
       (parseDateKey(activeWeek).getTime() - parseDateKey(weekStartKey(entry.date)).getTime()) / (86400000 * 7),
     );
-    if (weekIndex >= 0 && weekIndex < (entry.covers || 1)) {
-      spentByPocket[entry.pocket] = (spentByPocket[entry.pocket] || 0) + entry.amount / (entry.covers || 1);
+    const c = entry.covers || 1;
+    if (diffWeeks >= 0 && diffWeeks < c) {
+      spentByPocket[entry.pocket] = (spentByPocket[entry.pocket] || 0) + entry.amount / c;
     }
   });
 
   const trend = weeklySeries(data, activeWeek, 8);
   const trendEmpty = trend.every((point) => point.spend === 0);
-  const trendMax = Math.max(...trend.map((point) => point.spend), 1);
-  const trendSummary = financeTrendSummary(trend, WEEKLY_PLAN.total);
+  const trendMax = Math.max(...trend.map((point) => point.spend), WEEKLY_PLAN.total);
 
-  const chosenPocket = pocket === 'auto' ? (description ? classifyFinance(description) : '') : pocket;
-  const hint = pocket !== 'auto'
-    ? `手动口袋：${pocket}。保存后仍可在流水里改。`
-    : description
-      ? `系统判断：${chosenPocket}。口袋留着「自动判断」就会按描述归类。`
-      : '系统会按描述自动判断口袋；拿不准就留在「自动判断」，默认进自由花。';
+  const autoPocket = description.trim() ? classifyFinance(description) : '';
+  const activePocket = pocket === 'auto' ? autoPocket : pocket;
+  const isFixedPocket = activePocket === '月卡' || activePocket === '话费';
+
+  function selectPocketVisual(name: string) {
+    setPocket((prev) => (prev === name ? 'auto' : name));
+  }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -68,177 +70,159 @@ export default function FinanceView({ data, notify, add, patch, remove }: Props)
     const targetWeek = weekStartKey(date);
     setWeekStart(targetWeek);
     if (targetWeek > thisWeek) {
-      notify(`记下了：${formatMoney(value)} · ${finalPocket}，但 ${fmtShort(date)} 在未来的一周，当前回看看不到它`);
+      notify(`记下了：${formatMoney(value)} · ${finalPocket}，在 ${fmtShort(date)} 那一周`);
+      setDescription('');
+      setAmount('');
       return;
     }
     setDescription('');
     setAmount('');
     setPocket('auto');
     setCovers('1');
-    notify(`记下了：${formatMoney(value)} · ${finalPocket}${finalCovers > 1 ? ` · 摊 ${finalCovers} 周` : ''}`);
+    notify(`记下了：${formatMoney(value)} · ${finalPocket}`);
   }
 
   async function changePocket(entry: Finance, next: string) {
-    const saved = await patch('finance', entry.id, { pocket: next, auto: false });
-    if (!saved) return;
-    notify(`已改到「${next}」口袋`);
+    await patch('finance', entry.id, { pocket: next, auto: false });
   }
 
   async function removeEntry(entry: Finance) {
     if (!window.confirm(`删除「${entry.description}」这笔流水？`)) return;
-    if (!await remove('finance', entry.id)) return;
-    notify('已删除这笔流水');
+    await remove('finance', entry.id);
   }
 
   return (
     <section className="module-view" aria-label="财务管理">
-      <div className="finance-summary">
-        <div className="money-stat">
-          <span>本周生活费</span><strong>{formatMoney(WEEKLY_PLAN.total)}</strong>
-        </div>
-        <div className="money-stat">
-          <span>本周已花</span><strong>{formatMoney(spent)}</strong>
-        </div>
-        <div className={`money-stat accent${remaining < 0 ? ' is-over' : ''}`} id="financeRemainCell">
-          <span>还剩</span><strong>{formatMoney(remaining)}</strong>
-        </div>
-        <div className="week-picker">
-          <span className="week-picker-label">{isCurrentWeek ? '本周' : `第 ${getWeekNumber(parseDateKey(bounds.start))} 周`}</span>
-          <div className="week-picker-row">
-            <button className="week-btn" type="button" aria-label="看上一周" onClick={() => setWeekStart(dateKey(addDays(parseDateKey(activeWeek), -7)))}>‹</button>
-            <strong>{fmtShort(bounds.start)} ~ {fmtShort(bounds.end)}</strong>
-            <button className="week-btn" type="button" aria-label="看下一周" disabled={isCurrentWeek} onClick={() => setWeekStart(dateKey(addDays(parseDateKey(activeWeek), 7)))}>›</button>
-          </div>
-          {!isCurrentWeek && <button className="text-btn week-back" type="button" onClick={() => setWeekStart(thisWeek)}>回到本周</button>}
-        </div>
+      <div className="toolbar-line">
+        <WeekSwitch
+          label="那一周"
+          startText={fmtShort(bounds.start)}
+          endText={fmtShort(bounds.end)}
+          isCurrent={isCurrentWeek}
+          onPrev={() => setWeekStart(dateKey(addDays(parseDateKey(activeWeek), -7)))}
+          onNext={() => setWeekStart(dateKey(addDays(parseDateKey(activeWeek), 7)))}
+          onBack={() => setWeekStart(thisWeek)}
+        />
       </div>
 
-      <form className="capture-panel finance-capture" onSubmit={save}>
-        <div className="capture-main">
-          <label className="field-label" htmlFor="financeDesc">这笔钱花在哪</label>
-          <input id="financeDesc" type="text" maxLength={120} autoComplete="off" placeholder="例：25 午饭食堂 / 15 月卡 / 50 存起来" required value={description} onChange={(e) => setDescription(e.target.value)} />
+      <div className="finance-overview">
+        <div className={`finance-hero${remaining < 0 ? ' is-over' : ''}`}>
+          <span className="finance-hero-label">{isCurrentWeek ? '本周生活费还剩' : '那一周剩下'}</span>
+          <strong className="finance-hero-number">{formatMoney(remaining)}</strong>
+          <div className="finance-hero-bar" aria-hidden="true">
+            <span style={{ width: `${Math.min(100, Math.max(0, (spent / WEEKLY_PLAN.total) * 100))}%` }} />
+          </div>
+          <span className="quiet-text">已花 {formatMoney(spent)} / {WEEKLY_PLAN.total}</span>
         </div>
-        <div className="capture-details finance-details">
-          <label className="inline-field amount-field" htmlFor="financeAmount">金额
-            <input id="financeAmount" type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" required value={amount} onChange={(e) => setAmount(e.target.value)} />
-          </label>
-          <label className="inline-field" htmlFor="financePocket">口袋
-            <select id="financePocket" value={pocket} onChange={(e) => setPocket(e.target.value)}>
-              <option value="auto">自动判断</option>
-              {POCKETS.map((name) => <option key={name} value={name}>{name}</option>)}
-            </select>
-          </label>
-          <label className="inline-field" htmlFor="financeCovers">摊几周
-            <select id="financeCovers" value={covers} onChange={(e) => setCovers(e.target.value)}>
-              <option value="1">1 周</option><option value="4">4 周</option>
-            </select>
-          </label>
-          <label className="inline-field" htmlFor="financeDate">日期
-            <input id="financeDate" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
-          </label>
-          <button className="btn btn-primary" type="submit">记一笔</button>
-        </div>
-        <p className="form-hint">{hint}</p>
-        <p className="form-hint">月卡、话费那种一次付整月的，选「4 周」：钱按当天记一笔，口袋按每周 15 / 25 摊开。</p>
-      </form>
 
-      <div className="finance-grid">
-        <section className="paper-panel category-panel">
-          <div className="panel-heading compact-heading">
-            <div><p className="eyebrow">POCKETS / 六格</p><h2>每个口袋还剩多少</h2></div>
-          </div>
-          <div className="category-breakdown">
-            {WEEKLY_PLAN.pockets.map((item) => {
-              const used = spentByPocket[item.name] || 0;
-              const left = item.amount - used;
-              return (
-                <div className={`breakdown-row${left < 0 ? ' is-over' : ''}`} key={item.name}>
-                  <div className="breakdown-top">
-                    <span>{item.name}{item.note && <small className="pocket-note">{item.note}</small>}</span>
-                    <strong>{formatMoney(used)}</strong>
-                  </div>
-                  <div className="breakdown-bar"><span style={{ width: `${Math.min(100, used / item.amount * 100)}%` }} /></div>
-                  <p className="pocket-left">预算 {formatMoney(item.amount)} · {left < 0 ? `超 ${formatMoney(-left)}` : `剩 ${formatMoney(left)}`}</p>
-                </div>
-              );
-            })}
-          </div>
-          <p className="panel-footnote">储蓄和基金也算进「已花」：钱没消失，只是换了个地方放。</p>
-        </section>
-
-        <section className="paper-panel finance-list-panel">
-          <div className="panel-heading compact-heading">
-            <div><p className="eyebrow">SPENDING LOG</p><h2>本周流水</h2></div>
-            <span className="panel-count">{rows.length} 笔</span>
-          </div>
-          <div className="finance-list">
-            {rows.map((entry) => (
-              <article className="finance-row" key={entry.id}>
-                <span className="finance-date">{fmtShort(entry.date)}</span>
-                <div className="finance-copy">
-                  <p className="finance-desc">{entry.description}</p>
-                  <div className="finance-cat">口袋{' '}
-                    <select aria-label={`修改「${entry.description}」的口袋`} value={entry.pocket} onChange={(e) => void changePocket(entry, e.target.value)}>
-                      {POCKETS.map((name) => <option key={name} value={name}>{name}</option>)}
-                    </select>
-                    {entry.covers > 1 && <span className="finance-tag">摊 {entry.covers} 周 · 每周 {formatMoney(entry.amount / entry.covers)}</span>}
-                  </div>
-                </div>
-                <span className="finance-amount">−{formatMoney(entry.amount).replace('¥', '¥ ')}</span>
-                <div><button className="text-btn danger" type="button" onClick={() => void removeEntry(entry)}>删除</button></div>
-              </article>
-            ))}
-          </div>
-          {rows.length === 0 && (
-            <div className="inline-empty">
-              {spent > 0
-                ? '这一周没有新流水；月卡、话费这类按摊分还在算，已花里已经含着。'
-                : '这一周还没有流水。先记一笔，周末复盘才看得清。'}
+        <form className="finance-compose" onSubmit={save}>
+          <label className="sr-only" htmlFor="financeDesc">这笔钱花在哪</label>
+          <input id="financeDesc" type="text" maxLength={120} autoComplete="off" placeholder="花在哪了？比如：25 午饭食堂、60 鸣潮月卡" required value={description} onChange={(e) => setDescription(e.target.value)} />
+          <div className="finance-compose-row">
+            <label className="sr-only" htmlFor="financeAmount">金额</label>
+            <input id="financeAmount" className="amount-input" type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="金额" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <div className="segmented compact" role="group" aria-label="摊几周">
+              <button type="button" className={covers === '1' ? 'active' : ''} onClick={() => setCovers('1')}>记一周</button>
+              <button type="button" className={covers === '4' ? 'active' : ''} title="月卡、话费这种一次付整月的，按 4 周摊进口袋" onClick={() => setCovers('4')}>摊 4 周</button>
             </div>
-          )}
-        </section>
+            <input id="financeDate" aria-label="付款日期" className="date-inline" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+            <button className="btn btn-primary" type="submit">记下</button>
+          </div>
+          <p className="compose-note">
+            {activePocket
+              ? <>将记到 <strong>{activePocket}</strong>{isFixedPocket && covers === '1' ? '（月付的可以点「摊 4 周」）' : ''}{pocket !== 'auto' && <button type="button" className="text-btn link-inline" onClick={() => setPocket('auto')}>改回自动</button>}</>
+              : '点下面六个口袋之一可指定口袋；不点则按描述自动分。'}
+          </p>
+        </form>
       </div>
 
-      <section className="paper-panel finance-trend" aria-label="最近八周支出">
-        <div className="trend-head">
-          <div>
-            <p className="eyebrow">TREND / 走势</p>
-            <h2>最近 8 周支出</h2>
-          </div>
-          <span className="trend-range">{fmtShort(trend[0].weekStart)} — {fmtShort(trend[trend.length - 1].weekStart)}</span>
+      <div className="pocket-grid" role="group" aria-label="六个口袋，点击指定记账口袋">
+        {WEEKLY_PLAN.pockets.map((item) => {
+          const used = spentByPocket[item.name] || 0;
+          const ratio = Math.min(1, Math.max(0, used / item.amount));
+          const left = item.amount - used;
+          const selected = pocket === item.name;
+          const previewed = pocket === 'auto' && autoPocket === item.name;
+          return (
+            <button
+              type="button"
+              key={item.name}
+              className={`pocket-tank${selected ? ' is-selected' : ''}${previewed ? ' is-preview' : ''}${left < 0 ? ' is-over' : ''}`}
+              onClick={() => selectPocketVisual(item.name)}
+              aria-pressed={selected}
+            >
+              <span className="pocket-tank-visual" aria-hidden="true">
+                <span className="pocket-tank-fill" style={{ height: `${Math.max(ratio * 100, used > 0 ? 6 : 0)}%` }} />
+              </span>
+              <span className="pocket-tank-name">{item.name}</span>
+              <span className={`pocket-tank-left${left < 0 ? ' tag-danger' : ''}`}>
+                {left < 0 ? `超 ${formatMoney(-left).replace('¥', '')}` : `剩 ${formatMoney(left).replace('¥', '')}`}
+              </span>
+              <span className="pocket-tank-budget">/{item.amount}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <section className="section-block" aria-label="本周流水">
+        <div className="section-line">
+          <h2>这一周的流水</h2>
+          {rows.length > 0 && <span className="quiet-text">{rows.length} 笔</span>}
+        </div>
+        <div className="plain-list">
+          {rows.map((entry) => (
+            <div className="ledger-line" key={entry.id}>
+              <span className="ledger-date">{fmtShort(entry.date)}</span>
+              <p className="ledger-desc">
+                {entry.description}
+                {entry.covers > 1 && <span className="quiet-inline"> · 摊{entry.covers}周，每周{formatMoney(entry.amount / entry.covers)}</span>}
+              </p>
+              <select className="pocket-inline-select" aria-label={`修改「${entry.description}」的口袋`} value={entry.pocket} onChange={(e) => void changePocket(entry, e.target.value)}>
+                {POCKETS.map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
+              <span className="ledger-amount">{formatMoney(entry.amount)}</span>
+              <button className="icon-text-btn danger subtle" type="button" aria-label={`删除「${entry.description}」`} onClick={() => void removeEntry(entry)}>×</button>
+            </div>
+          ))}
+        </div>
+        {rows.length === 0 && (
+          <p className="blank-line">{spent > 0 ? '这一周没有新流水，但之前记的月卡话费还在按周摊进来。' : '这一周还没记过钱。花第一笔的时候随手写一句就行。'}</p>
+        )}
+      </section>
+
+      <section className="section-block finance-chart" aria-label="最近八周支出">
+        <div className="section-line">
+          <h2>最近 8 周</h2>
+          <span className="quiet-text">虚线是每周 {WEEKLY_PLAN.total} 预算</span>
         </div>
         {trendEmpty ? (
-          <p className="trend-empty">这几周还没有流水。从这周开始记，下周就能看到第一根柱子。</p>
+          <p className="blank-line">这八周还没有支出记录。</p>
         ) : (
-          <>
-            <div className="finance-trend-bars" role="group" aria-label="每周支出，点一根柱子切到那一周">
+          <div className="bar-chart">
+            <div className="bar-budget-line" style={{ bottom: `calc(28px + ${(WEEKLY_PLAN.total / trendMax) * 96}px)` }}>
+              <span>500</span>
+            </div>
+            <div className="bar-columns" role="group" aria-label="每周支出，点一根柱子切到那一周">
               {trend.map((point) => {
                 const over = point.spend > WEEKLY_PLAN.total;
                 return (
                   <button
                     key={point.weekStart}
                     type="button"
-                    className={`finance-trend-bar${point.weekStart === activeWeek ? ' is-current' : ''}${over ? ' is-over' : ''}`}
+                    className={`bar-col${point.weekStart === activeWeek ? ' is-current' : ''}${over ? ' is-over' : ''}`}
                     onClick={() => setWeekStart(point.weekStart)}
-                    title={`${fmtShort(point.weekStart)} 那周 · 支出 ${formatMoney(point.spend)} · ${over ? `超 ${formatMoney(point.spend - WEEKLY_PLAN.total)}` : `剩 ${formatMoney(WEEKLY_PLAN.total - point.spend)}`}`}
-                    aria-label={`切到 ${fmtShort(point.weekStart)} 那周，支出 ${formatMoney(point.spend)}`}
+                    title={`${fmtShort(point.weekStart)} 那周 · ${formatMoney(point.spend)}`}
+                    aria-label={`${fmtShort(point.weekStart)} 那周，支出 ${formatMoney(point.spend)}`}
                   >
-                    <span className="finance-trend-track">
-                      <span className="finance-trend-fill" style={{ height: `${Math.max(6, Math.round(point.spend / trendMax * 100))}%` }} />
+                    <span className="bar-col-track">
+                      <span className="bar-col-fill" style={{ height: `${Math.max(4, (point.spend / trendMax) * 96)}px` }} />
                     </span>
-                    <span className="finance-trend-week">{fmtShort(point.weekStart)}</span>
+                    <span className="bar-col-label">{fmtShort(point.weekStart)}</span>
                   </button>
                 );
               })}
             </div>
-            {trendSummary && (
-              <p className="finance-trend-foot">
-                8 周平均每周 {formatMoney(trendSummary.average)}
-                {trendSummary.peak.spend > 0 && <> · 最高 {fmtShort(trendSummary.peak.weekStart)} 那周 {formatMoney(trendSummary.peak.spend)}</>}
-                {' '}· {trendSummary.overCount === 0 ? `没有一周超过 ${formatMoney(WEEKLY_PLAN.total)} 预算` : `${trendSummary.overCount} 周超过 ${formatMoney(WEEKLY_PLAN.total)} 预算`}
-              </p>
-            )}
-          </>
+          </div>
         )}
       </section>
     </section>

@@ -7,3 +7,6 @@ data/
 
 # WorkBuddy 的会话工作目录
 .workbuddy/
+
+# 临时文件（截图、验证脚本等），由 scripts/clean-tmp.mjs 定时清理
+.tmp/
