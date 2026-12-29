@@ -127,7 +127,7 @@ my-life-os-app/
 - **开发规范**：
   - 所有持久化业务数据统一走 `/api/*`，不在 `localStorage` 存业务数据。
   - 修改数据结构时需同步检查 `server/index.mjs` 标准化逻辑、`src/types.ts` 类型定义与导入兼容。
-  - 样式颜色集中在 `src/styles.css` 的 `:root` 与各 `[data-theme]` 配色块。
+  - 样式颜色集中在 `src/styles.css` 的 `:root`（单一青瓷薄荷主题）。
   - 截图、验证脚本等临时文件统一放在项目 `.tmp/`（不要写到 `F:\tmp` 或系统 Temp），`.tmp` 已加入 `.gitignore`。
   - 清理是自动的：后端启动时清一次，之后每 24 小时清一次 `scripts/clean-tmp.mjs`，删掉 `.tmp` 里超过 7 天的文件并写 `cleanup.log`（正在占用而删不掉的文件会跳过）；也可手动跑 `node scripts/clean-tmp.mjs`。
   - 提交代码前请确保 `npm run build && npm test` 通过（CI 亦执行这两项）。
