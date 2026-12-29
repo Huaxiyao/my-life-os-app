@@ -1,5 +1,5 @@
 import { POCKETS, WEEKDAYS } from './constants';
-import type { Finance, Task, WeekBounds, Win } from './types';
+import type { Finance, Review, Task, WeekBounds, Win } from './types';
 
 export const todayStr = () => dateKey(new Date());
 
@@ -138,6 +138,31 @@ export function weeklySeries(
     });
   }
   return points;
+}
+
+export interface FinanceTrendSummary {
+  average: number;
+  peak: WeekPoint;
+  overCount: number;
+}
+
+// 财务页走势面板的页脚：周均、最高的一周、超过预算的周数
+export function financeTrendSummary(series: WeekPoint[], budget: number): FinanceTrendSummary | null {
+  if (!series.length) return null;
+  const peak = series.reduce((best, point) => (point.spend > best.spend ? point : best));
+  const total = series.reduce((sum, point) => sum + point.spend, 0);
+  return {
+    average: total / series.length,
+    peak,
+    overCount: series.filter((point) => point.spend > budget).length,
+  };
+}
+
+// 复盘写的「下周调整」归下一周用：只取紧挨着的上一周，空白或更早的周都不算
+export function lastWeekAdjustment(reviews: Review[], weekStart: string): Review | null {
+  const prevStart = dateKey(addDays(parseDateKey(weekStart), -7));
+  const found = reviews.find((item) => item.weekStart === prevStart && item.adjustment.trim());
+  return found || null;
 }
 
 export function weekFinanceRows(finance: Finance[], weekStart: string): Finance[] {

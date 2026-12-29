@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { WEEKLY_PLAN, REVIEW_STEP_KEYS, WEEKDAYS } from '../constants';
 import {
   currentWeekBounds, formatMoney, getWeekNumber, isThisWeek,
-  nowIso, todayStr, uid, weekFinanceTotal,
+  lastWeekAdjustment, nowIso, todayStr, uid, weekFinanceTotal,
 } from '../utils';
 import type { AppData, Collection, ModuleName, Task } from '../types';
 
@@ -36,6 +36,19 @@ export default function HomeView({ data, notify, add, patch, go }: Props) {
   const weekTasksDone = data.tasks.filter((task) => task.completedAt && isThisWeek(task.completedAt)).length;
   const review = data.reviews.find((item) => item.weekStart === week.start);
   const reviewDone = review?.doneSteps.length || 0;
+  const carryOver = lastWeekAdjustment(data.reviews, week.start);
+  const carryOverQueued = carryOver
+    ? data.tasks.some((task) => !task.done && task.text === carryOver.adjustment.trim())
+    : false;
+
+  async function carryOverToTask() {
+    if (!carryOver || carryOverQueued) return;
+    const saved = await add('tasks', {
+      id: uid(), text: carryOver.adjustment.trim(), when: today, done: false, createdAt: nowIso(), completedAt: null,
+    });
+    if (!saved) return;
+    notify('上周的调整已排进今天');
+  }
 
   async function addTask(event: React.FormEvent) {
     event.preventDefault();
@@ -107,6 +120,21 @@ export default function HomeView({ data, notify, add, patch, go }: Props) {
             {relevant.length === 0 && <div className="inline-empty">今天暂时没有排任务。空着也可以，先把真正重要的那件写下来。</div>}
             <p className="panel-footnote">{doneCount} / {relevant.length} 件已完成 · 今天排不下就往后挪</p>
           </section>
+
+          {carryOver && (
+            <section className="ledger-panel carry-over-panel" aria-label="上周复盘调整">
+              <div className="carry-over-main">
+                <p className="eyebrow">CARRY OVER / 上周的小调整</p>
+                <p className="carry-over-text">{carryOver.adjustment.trim()}</p>
+              </div>
+              <div className="carry-over-actions">
+                {carryOverQueued
+                  ? <span className="carry-over-done">已在待办里</span>
+                  : <button className="btn btn-secondary" type="button" onClick={() => void carryOverToTask()}>排进今天</button>}
+                <button className="text-btn" type="button" onClick={() => go('review')}>去看复盘</button>
+              </div>
+            </section>
+          )}
 
           <section className="ledger-panel today-panel quick-spend-panel">
             <div className="panel-heading">

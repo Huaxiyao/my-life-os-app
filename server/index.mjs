@@ -8,8 +8,10 @@ import { DatabaseSync } from 'node:sqlite';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const dbPath = path.join(root, 'data', 'mylifeos.db');
-const backupDir = path.join(root, 'data', 'backups');
+const dataDir = process.env.MYLIFEOS_DATA_DIR || path.join(root, 'data');
+const dbPath = path.join(dataDir, 'mylifeos.db');
+const backupDir = path.join(dataDir, 'backups');
+const distDir = process.env.MYLIFEOS_DIST_DIR || path.join(root, 'dist');
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
 const db = new DatabaseSync(dbPath);
@@ -210,7 +212,7 @@ const MIME = {
 };
 
 function serveStatic(res, pathname) {
-  const dist = path.join(root, 'dist');
+  const dist = distDir;
   const indexFile = path.join(dist, 'index.html');
   if (!fs.existsSync(indexFile)) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -282,10 +284,18 @@ const server = http.createServer(async (req, res) => {
 });
 
 const port = Number(process.env.PORT) || 3001;
-server.listen(port, () => {
-  console.log(`my-life-os API 已启动：http://localhost:${port}（数据库 ${dbPath}）`);
-  const lan = Object.values(os.networkInterfaces()).flat()
-    .filter((net) => net && net.family === 'IPv4' && !net.internal)
-    .map((net) => net.address);
-  for (const address of lan) console.log(`手机连同一 WiFi 可打开：http://${address}:${port}`);
-});
+const isMain = process.argv[1]
+  && path.resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
+
+if (isMain) {
+  server.listen(port, () => {
+    console.log(`my-life-os API 已启动：http://localhost:${port}（数据库 ${dbPath}）`);
+    const lan = Object.values(os.networkInterfaces()).flat()
+      .filter((net) => net && net.family === 'IPv4' && !net.internal)
+      .map((net) => net.address);
+    for (const address of lan) console.log(`手机连同一 WiFi 可打开：http://${address}:${port}`);
+  });
+}
+
+export { server };
+export const close = () => db.close();

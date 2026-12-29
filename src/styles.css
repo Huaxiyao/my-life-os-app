@@ -1,38 +1,44 @@
 /* ============================================================
    my-life-os · v1.0
-   视觉方向：品牌渐变上的半透明白玻璃卡片。颜色、字体、间距都集中在这里调整。
+   视觉方向：素材库柔光渐变上的半透明白玻璃卡片（色卡来源见 docs/开发日志.md）。
    ============================================================ */
 
-:root {
-  /* 品牌渐变两端色 */
-  --grad-mint: #cfffbd;
-  --grad-sky: #b9dfff;
+:root,
+:root[data-theme="mint"] {
+  /* 青瓷薄荷：静奢白昼柔光 07 · Mint Porcelain */
+  --grad-a: #96ddd0;
+  --grad-b: #cdeed6;
+  --grad-a-rgb: 150, 221, 208;
+  --grad-b-rgb: 205, 238, 214;
+  --grad-base-a: #eff8f4;
+  --grad-base-b: #e3f4ee;
+  --grad-base-c: #e8f4f2;
 
-  --color-bg: #e9f9f1;
-  --color-sidebar: rgba(255, 255, 255, 0.52);
-  --color-surface: rgba(255, 255, 255, 0.72);
+  --color-bg: #eaf4f0;
+  --color-sidebar: rgba(255, 255, 255, 0.56);
+  --color-surface: rgba(255, 255, 255, 0.74);
   --color-surface-raised: #ffffff;
-  --color-surface-muted: rgba(255, 255, 255, 0.5);
-  --color-text: #1d2e33;
-  --color-muted: #4c636b;
-  --color-faint: #5d757d;
+  --color-surface-muted: rgba(255, 255, 255, 0.52);
+  --color-text: #182e2c;
+  --color-muted: #435d5b;
+  --color-faint: #536d6b;
   --color-accent: #0f5c57;
   --color-accent-hover: #0a4945;
-  --color-accent-soft: #dcf3ea;
-  --color-on-accent: #fffbf7;
-  --color-line: rgba(26, 71, 78, 0.14);
-  --color-line-strong: rgba(26, 71, 78, 0.26);
-  --color-grid: #6fa9a2;
-  --color-success: #2f6a4f;
-  --color-success-soft: #dcf5e4;
-  --color-star: #8c6212;
-  --color-star-soft: #fdf0c8;
+  --color-accent-soft: #d5efe7;
+  --color-on-accent: #f7fffc;
+  --color-line: rgba(18, 74, 68, 0.13);
+  --color-line-strong: rgba(18, 74, 68, 0.24);
+  --color-grid: #5f9c92;
+  --color-success: #2b6a4d;
+  --color-success-soft: #d8f2e3;
+  --color-star: #85601c;
+  --color-star-soft: #faf1d4;
   --color-danger: #a33a32;
-  --color-overlay: rgba(18, 44, 50, 0.45);
-  --color-toast: rgba(20, 42, 47, 0.94);
-  --color-shadow: rgba(20, 66, 74, 0.1);
-  --color-shadow-deep: rgba(20, 66, 74, 0.18);
-  --color-selection: #cbf0dc;
+  --color-overlay: rgba(14, 42, 39, 0.42);
+  --color-toast: rgba(18, 44, 42, 0.94);
+  --color-shadow: rgba(20, 80, 72, 0.09);
+  --color-shadow-deep: rgba(20, 80, 72, 0.16);
+  --color-selection: #c4eee1;
 
   --font-display: "Noto Serif SC", "Songti SC", "SimSun", serif;
   --font-body: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
@@ -65,6 +71,98 @@
   --dur-slow: 640ms;
 }
 
+/* 清茶青瓷：低饱和彩虹 06 · Celadon Mist */
+:root[data-theme="celadon"] {
+  --grad-a: #a6c8ae;
+  --grad-b: #f6d89a;
+  --grad-a-rgb: 166, 200, 174;
+  --grad-b-rgb: 246, 216, 154;
+  --grad-base-a: #f2f3ea;
+  --grad-base-b: #e7eee7;
+  --grad-base-c: #f5ecda;
+  --color-bg: #eaece6;
+  --color-text: #242c24;
+  --color-muted: #4a5a4b;
+  --color-faint: #576758;
+  --color-accent: #2d5a45;
+  --color-accent-hover: #214434;
+  --color-accent-soft: #dceadf;
+  --color-on-accent: #f9fcf8;
+  --color-line: rgba(38, 72, 50, 0.13);
+  --color-line-strong: rgba(38, 72, 50, 0.24);
+  --color-grid: #86a68c;
+  --color-selection: #d7ead4;
+}
+
+/* 冰川杏光：低饱和彩虹 04 · Glacier Apricot */
+:root[data-theme="glacier"] {
+  --grad-a: #86c4e8;
+  --grad-b: #fbc890;
+  --grad-a-rgb: 134, 196, 232;
+  --grad-b-rgb: 251, 200, 144;
+  --grad-base-a: #eaf3fb;
+  --grad-base-b: #e2eef8;
+  --grad-base-c: #fceadd;
+  --color-bg: #e2ecf4;
+  --color-text: #172a38;
+  --color-muted: #3d5869;
+  --color-faint: #4b6475;
+  --color-accent: #195c7e;
+  --color-accent-hover: #124661;
+  --color-accent-soft: #d6eaf6;
+  --color-on-accent: #f8fcff;
+  --color-line: rgba(22, 80, 114, 0.13);
+  --color-line-strong: rgba(22, 80, 114, 0.24);
+  --color-grid: #6b9ec0;
+  --color-selection: #cce7f8;
+}
+
+/* 紫藤珍珠：低饱和彩虹 05 · Lilac Pearl */
+:root[data-theme="lilac"] {
+  --grad-a: #b8a6ea;
+  --grad-b: #9ed6e6;
+  --grad-a-rgb: 184, 166, 234;
+  --grad-b-rgb: 158, 214, 230;
+  --grad-base-a: #f3effc;
+  --grad-base-b: #e9e6f8;
+  --grad-base-c: #e1f1f5;
+  --color-bg: #eae6f4;
+  --color-text: #252138;
+  --color-muted: #4e4868;
+  --color-faint: #5d5678;
+  --color-accent: #4e418c;
+  --color-accent-hover: #3b316e;
+  --color-accent-soft: #e3dcf8;
+  --color-on-accent: #fbf9ff;
+  --color-line: rgba(66, 52, 124, 0.13);
+  --color-line-strong: rgba(66, 52, 124, 0.24);
+  --color-grid: #9185c4;
+  --color-selection: #ddd3f8;
+}
+
+/* 玫瑰晨雾：静奢白昼柔光 05 · Rosewater Veil */
+:root[data-theme="rose"] {
+  --grad-a: #f0b6c6;
+  --grad-b: #fad8c2;
+  --grad-a-rgb: 240, 182, 198;
+  --grad-b-rgb: 250, 216, 194;
+  --grad-base-a: #fcf4f6;
+  --grad-base-b: #f8e8ec;
+  --grad-base-c: #fcece3;
+  --color-bg: #f6eef0;
+  --color-text: #2f1e24;
+  --color-muted: #634b53;
+  --color-faint: #72565e;
+  --color-accent: #8a2f4b;
+  --color-accent-hover: #6d2039;
+  --color-accent-soft: #f7dce3;
+  --color-on-accent: #fffafa;
+  --color-line: rgba(120, 40, 66, 0.13);
+  --color-line-strong: rgba(120, 40, 66, 0.24);
+  --color-grid: #c98b9d;
+  --color-selection: #f5d3dd;
+}
+
 * { box-sizing: border-box; }
 
 html { scroll-behavior: smooth; }
@@ -72,12 +170,12 @@ html { scroll-behavior: smooth; }
 body {
   margin: 0;
   min-width: 320px;
-  /* 品牌渐变：#CFFFBD → #B9DFFF，两角弥漫 + 整体对角过渡 */
+  /* 柔光渐变：素材库主色两角弥漫 + 整体对角过渡 */
   background-color: var(--color-bg);
   background-image:
-    radial-gradient(120% 90% at 0% 0%, var(--grad-mint) 0%, rgba(207, 255, 189, 0) 58%),
-    radial-gradient(110% 85% at 100% 4%, var(--grad-sky) 0%, rgba(185, 223, 255, 0) 56%),
-    linear-gradient(150deg, #e2f9ec 0%, #d8f2ec 48%, #d5e8ff 100%);
+    radial-gradient(120% 90% at 0% 0%, rgba(var(--grad-a-rgb), 0.72) 0%, rgba(var(--grad-a-rgb), 0) 60%),
+    radial-gradient(110% 85% at 100% 4%, rgba(var(--grad-b-rgb), 0.78) 0%, rgba(var(--grad-b-rgb), 0) 58%),
+    linear-gradient(150deg, var(--grad-base-a) 0%, var(--grad-base-b) 48%, var(--grad-base-c) 100%);
   background-attachment: fixed;
   color: var(--color-text);
   font-family: var(--font-body);
@@ -142,17 +240,19 @@ h1, h2 { font-family: var(--font-display); }
 
 .brand-mark {
   position: relative;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 46px;
   width: 46px;
   height: 46px;
   border: 1px solid var(--color-text);
   border-radius: 50%;
   font-family: var(--font-mono);
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
-  letter-spacing: -0.08em;
+  letter-spacing: -0.1em;
+  white-space: nowrap;
 }
 .brand-mark span { color: var(--color-accent); }
 .brand-mark::after {
@@ -237,11 +337,38 @@ h1, h2 { font-family: var(--font-display); }
 }
 .nav-item.active .nav-state { color: var(--color-success); }
 
+.palette-picker {
+  margin-top: auto;
+  padding: var(--space-3) var(--space-2) var(--space-2);
+  border-top: 1px solid var(--color-line);
+}
+.palette-label {
+  margin: 0 0 10px;
+  color: var(--color-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+.palette-swatches { display: flex; gap: 10px; }
+.palette-dot {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--color-line-strong);
+  cursor: pointer;
+  transition: transform var(--dur-fast), box-shadow var(--dur-fast);
+}
+.palette-dot:hover { transform: translateY(-2px); }
+.palette-dot.is-active { box-shadow: 0 0 0 2px var(--color-accent); }
+.palette-name { margin: 10px 0 0; color: var(--color-text); font-size: var(--text-xs); font-weight: 500; }
+
 .local-note {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  margin-top: auto;
+  margin-top: 0;
   padding: var(--space-3) var(--space-2) 0;
   border-top: 1px solid var(--color-line);
   color: var(--color-muted);
@@ -632,6 +759,8 @@ input:hover, textarea:hover { border-color: var(--color-faint); }
 }
 .sop-dialog::backdrop { background: var(--color-overlay); backdrop-filter: blur(3px); }
 .sop-dialog form { padding: var(--space-5); }
+.sop-dialog > .dialog-heading { padding: var(--space-5) var(--space-5) 0; margin-bottom: 0; }
+.sop-dialog > .dialog-heading + form { padding-top: var(--space-3); }
 .dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
 .dialog-heading .module-kicker { margin-bottom: 6px; }
 .dialog-heading h2 { margin: 0; font-size: 30px; line-height: 1.35; }
@@ -844,13 +973,28 @@ select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3
 .quick-link strong { margin: 2px 0 4px; font-family: var(--font-display); font-size: var(--text-base); line-height: 1.5; }
 .quick-link > span:last-child { color: var(--color-accent); font-size: 10px; }
 
+.carry-over-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-color: var(--color-accent);
+  background: rgba(var(--grad-a-rgb), 0.26);
+}
+.carry-over-main { min-width: 0; }
+.carry-over-main .eyebrow { margin-bottom: 6px; color: var(--color-accent); }
+.carry-over-text { margin: 0; font-family: var(--font-display); font-size: var(--text-base); line-height: 1.5; overflow-wrap: anywhere; }
+.carry-over-actions { display: flex; flex-shrink: 0; align-items: center; gap: var(--space-2); }
+.carry-over-done { color: var(--color-accent); font-size: var(--text-xs); white-space: nowrap; }
+
 .review-teaser {
   position: relative;
   padding: var(--space-4);
   overflow: hidden;
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-md);
-  background: linear-gradient(135deg, rgba(207, 255, 189, 0.82) 0%, rgba(185, 223, 255, 0.82) 100%);
+  background: linear-gradient(135deg, rgba(var(--grad-a-rgb), 0.68) 0%, rgba(var(--grad-b-rgb), 0.68) 100%);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
@@ -972,7 +1116,7 @@ select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3
 .money-stat { display: flex; flex-direction: column; gap: 4px; min-height: 94px; padding: var(--space-3); background: var(--color-surface); }
 .money-stat span { color: var(--color-muted); font-size: 11px; }
 .money-stat strong { font-family: var(--font-mono); font-size: 22px; font-weight: 500; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.money-stat.accent { background: linear-gradient(135deg, rgba(207, 255, 189, 0.9) 0%, rgba(185, 223, 255, 0.9) 100%); }
+.money-stat.accent { background: linear-gradient(135deg, rgba(var(--grad-a-rgb), 0.8) 0%, rgba(var(--grad-b-rgb), 0.8) 100%); }
 .money-stat.accent strong { color: var(--color-accent-hover); }
 .money-stat.accent.is-over strong { color: var(--color-danger); }
 .panel-count { color: var(--color-muted); font-family: var(--font-mono); font-size: 11px; }
@@ -992,6 +1136,25 @@ select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3
 
 .finance-grid { display: grid; grid-template-columns: minmax(240px, 0.62fr) minmax(0, 1.38fr); gap: var(--space-4); align-items: start; }
 .category-panel, .finance-list-panel { padding: var(--space-4); }
+.finance-trend { margin-top: var(--space-4); padding: var(--space-4); }
+.finance-trend h2 { margin: 0; font-family: var(--font-display); font-size: var(--text-lg); line-height: 1.4; letter-spacing: -0.02em; }
+.finance-trend-bars { display: flex; align-items: stretch; gap: 6px; margin-top: var(--space-3); }
+.finance-trend-bar {
+  display: flex; flex: 1 1 0; flex-direction: column; align-items: stretch; gap: 6px;
+  min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.finance-trend-bar:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 4px; }
+.finance-trend-track {
+  display: flex; align-items: flex-end; height: 88px; padding: 0 4px; overflow: hidden;
+  border-radius: 6px; background: var(--color-surface-muted);
+}
+.finance-trend-fill { display: block; width: 100%; min-height: 3px; border-radius: 4px 4px 0 0; background: var(--color-line-strong); transition: background var(--dur-base) var(--ease-out); }
+.finance-trend-bar:hover .finance-trend-fill { background: var(--color-accent-hover); }
+.finance-trend-bar.is-current .finance-trend-fill { background: var(--color-accent); }
+.finance-trend-bar.is-over .finance-trend-fill { background: var(--color-danger); }
+.finance-trend-week { color: var(--color-muted); font-family: var(--font-mono); font-size: 10px; text-align: center; }
+.finance-trend-bar.is-current .finance-trend-week { color: var(--color-accent); font-weight: 500; }
+.finance-trend-foot { margin: var(--space-3) 0 0; color: var(--color-muted); font-size: var(--text-xs); }
 .compact-heading h2 { font-size: var(--text-md); }
 .category-breakdown { margin-top: var(--space-3); }
 .breakdown-row { padding: 10px 0; border-top: 1px solid var(--color-line); }
@@ -1082,6 +1245,21 @@ select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3
 .review-conclusion .eyebrow { margin-bottom: 8px; color: var(--color-accent); }
 .review-conclusion label { display: block; margin-bottom: 8px; font-family: var(--font-display); font-size: var(--text-lg); font-weight: 600; }
 .review-conclusion input { background: var(--color-surface-raised); }
+.prev-adjustment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px dashed var(--color-accent);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.55);
+}
+.prev-adjustment > div { min-width: 0; }
+.prev-adjustment-label { color: var(--color-muted); font-size: var(--text-xs); }
+.prev-adjustment p { margin: 4px 0 0; font-family: var(--font-display); font-size: var(--text-sm); font-weight: 600; overflow-wrap: anywhere; }
+.prev-adjustment .btn { flex-shrink: 0; }
 #reviewFinding { margin-bottom: var(--space-3); }
 .review-updated { margin: 8px 0 0; color: var(--color-muted); font-size: 10px; }
 
@@ -1156,6 +1334,8 @@ select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3
   .review-step-body label { margin-top: 6px; }
   .review-week-note { flex-basis: 100%; margin-left: 0; }
   .review-conclusion { padding: var(--space-3); }
+  .carry-over-panel, .prev-adjustment { flex-direction: column; align-items: flex-start; }
+  .carry-over-actions { flex-wrap: wrap; }
 }
 
 @media (max-width: 480px) {
@@ -1224,6 +1404,9 @@ select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3
   .nav-item.nav-review { margin-top: 0; border-top-color: var(--color-line); }
   .nav-index { padding: 0; }
   .nav-copy { font-size: var(--text-sm); }
+  .palette-picker { display: flex; align-items: center; gap: var(--space-3); margin-top: 10px; padding: 10px var(--space-2) 0; }
+  .palette-label { margin: 0; }
+  .palette-name { display: none; }
   .topbar { display: block; padding: var(--space-4) var(--space-3); }
   .topbar h1 { font-size: clamp(2.3rem, 6vw, 3rem); }
   .top-actions { margin-top: var(--space-3); }
@@ -1325,4 +1508,8 @@ select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3
 @media (max-width: 430px) {
   .trend-row { grid-template-columns: 56px minmax(0, 1fr) 66px; gap: 6px; }
   .trend-bars { gap: 3px; height: 28px; }
+  .finance-trend { padding: var(--space-3); }
+  .finance-trend-bars { gap: 3px; }
+  .finance-trend-track { height: 56px; padding: 0 2px; }
+  .finance-trend-week { font-size: 9px; }
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createItem, deleteItem, getExport, getState, importBackup, updateItem } from './api';
 import { MODULE_COPY } from './constants';
 import { currentWeekBounds, dateKey, todayStr } from './utils';
+import { applyTheme, readInitialTheme, THEMES, type ThemeKey } from './themes';
 import type { AppData, Collection, ModuleName, Review, Task } from './types';
 import HomeView from './components/HomeView';
 import TasksView from './components/TasksView';
@@ -27,8 +28,13 @@ export default function App() {
   const [module, setModule] = useState<ModuleName>('home');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
+  const [theme, setTheme] = useState<ThemeKey>(readInitialTheme);
   const timer = useRef<number | undefined>(undefined);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   useEffect(() => {
     getState()
@@ -187,6 +193,24 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <div className="palette-picker">
+          <p className="palette-label">配色 · 素材库</p>
+          <div className="palette-swatches" role="group" aria-label="界面配色">
+            {THEMES.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                className={`palette-dot${theme === item.key ? ' is-active' : ''}`}
+                style={{ background: `linear-gradient(135deg, ${item.swatches[1]} 0%, ${item.swatches[2]} 100%)` }}
+                title={item.source}
+                aria-label={item.name}
+                aria-pressed={theme === item.key}
+                onClick={() => setTheme(item.key)}
+              />
+            ))}
+          </div>
+          <p className="palette-name">{THEMES.find((item) => item.key === theme)?.name}</p>
+        </div>
         <div className="local-note">
           <span className="local-dot" aria-hidden="true" />
           <div><strong>LOCAL SERVER</strong><p>数据存在本机 SQLite 数据库里</p></div>

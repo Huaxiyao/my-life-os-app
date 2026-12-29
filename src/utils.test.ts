@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  classifyFinance, entryWeekShare, fmtDate, fmtShort, formatMoney,
-  weekBoundsOf, weekFinanceRows, weekFinanceTotal, weekStartKey, weeklySeries,
+  classifyFinance, entryWeekShare, financeTrendSummary, fmtDate, fmtShort, formatMoney,
+  lastWeekAdjustment, weekBoundsOf, weekFinanceRows, weekFinanceTotal, weekStartKey, weeklySeries,
 } from './utils';
-import type { Finance, Task, Win } from './types';
+import type { Finance, Review, Task, Win } from './types';
 
 // 断言依赖本地时区，固定成东八区，结果才稳定
 vi.stubEnv('TZ', 'Asia/Shanghai');
@@ -179,6 +179,57 @@ describe('复盘走势', () => {
     const byWeek = Object.fromEntries(series.map((point) => [point.weekStart, point.wins]));
     expect(byWeek['2026-11-16']).toBe(1);
     expect(byWeek['2026-11-09']).toBe(1);
+  });
+});
+
+describe('财务走势摘要', () => {
+  const point = (weekStart: string, spend: number) => ({ weekStart, spend, tasksDone: 0, wins: 0 });
+
+  it('空序列返回 null', () => {
+    expect(financeTrendSummary([], 500)).toBeNull();
+  });
+
+  it('周均、最高的一周、超过预算的周数', () => {
+    const series = [point('2026-11-02', 300), point('2026-11-09', 520), point('2026-11-16', 100), point('2026-11-23', 80)];
+    const summary = financeTrendSummary(series, 500);
+    expect(summary).not.toBeNull();
+    expect(summary!.average).toBe(250);
+    expect(summary!.peak.weekStart).toBe('2026-11-09');
+    expect(summary!.peak.spend).toBe(520);
+    expect(summary!.overCount).toBe(1);
+  });
+
+  it('正好等于预算不算超', () => {
+    const summary = financeTrendSummary([point('2026-11-16', 500)], 500);
+    expect(summary!.overCount).toBe(0);
+  });
+
+  it('都没花钱时最高的一周是第一个点', () => {
+    const summary = financeTrendSummary([point('2026-11-09', 0), point('2026-11-16', 0)], 500);
+    expect(summary!.peak.weekStart).toBe('2026-11-09');
+    expect(summary!.average).toBe(0);
+  });
+});
+
+describe('复盘调整回流', () => {
+  const review = (weekStart: string, adjustment: string): Review => ({
+    id: weekStart, weekStart, doneSteps: [], finding: '', adjustment, sopPick: '', updatedAt: null,
+  });
+
+  it('取紧挨着上一周的非空调整', () => {
+    const reviews = [review('2026-12-21', '23:30 前手机放书桌'), review('2026-12-28', '本周调整')];
+    expect(lastWeekAdjustment(reviews, '2026-12-28')?.adjustment).toBe('23:30 前手机放书桌');
+  });
+
+  it('上周没写或只有空格时不回流，也不拿更早的周凑数', () => {
+    expect(lastWeekAdjustment([review('2026-12-14', '两周前的')], '2026-12-28')).toBeNull();
+    expect(lastWeekAdjustment([review('2026-12-21', '   ')], '2026-12-28')).toBeNull();
+    expect(lastWeekAdjustment([], '2026-12-28')).toBeNull();
+  });
+
+  it('跨年和跨年周都算对上一周周一', () => {
+    const reviews = [review('2026-12-28', '元旦后调整')];
+    expect(lastWeekAdjustment(reviews, '2027-01-04')?.weekStart).toBe('2026-12-28');
   });
 });
 

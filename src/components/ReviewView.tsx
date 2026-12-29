@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { REVIEW_STEP_KEYS, WEEKLY_PLAN } from '../constants';
 import {
   addDays, currentWeekBounds, dateKey, fmtDate, fmtShort, formatDateTimeShort, formatMoney,
-  getWeekNumber, nowIso, parseDateKey, uid, weekBoundsOf, weekFinanceRows, weekFinanceTotal, weeklySeries,
+  getWeekNumber, lastWeekAdjustment, nowIso, parseDateKey, uid, weekBoundsOf, weekFinanceRows, weekFinanceTotal, weeklySeries,
 } from '../utils';
 import type { AppData, ModuleName, Review } from '../types';
 
@@ -28,16 +28,17 @@ export default function ReviewView({ data, saveReview, go }: Props) {
   const thisWeek = currentWeekBounds().start;
   const [weekStart, setWeekStart] = useState(thisWeek);
   const timer = useRef<number | undefined>(undefined);
-  const [draft, setDraft] = useState<Review>(() => blankReview(undefined, thisWeek));
+  const [draft, setDraft] = useState<Review>(() => blankReview(data.reviews.find((item) => item.weekStart === thisWeek), thisWeek));
   const draftRef = useRef(draft);
   const draftWeek = useRef(thisWeek);
+  const editedWeek = useRef<string | null>(null);
 
   const week = weekBoundsOf(weekStart);
   const saved = data.reviews.find((item) => item.weekStart === weekStart);
   const isCurrentWeek = weekStart === thisWeek;
 
   useEffect(() => {
-    if (draftWeek.current === weekStart) return;
+    if (draftWeek.current === weekStart && editedWeek.current === weekStart) return;
     draftWeek.current = weekStart;
     const next = blankReview(data.reviews.find((item) => item.weekStart === weekStart), weekStart);
     draftRef.current = next;
@@ -50,6 +51,7 @@ export default function ReviewView({ data, saveReview, go }: Props) {
   const percent = Math.round(done / REVIEW_STEP_KEYS.length * 100);
 
   function updateDraft(changes: Partial<Review>): Review {
+    editedWeek.current = weekStart;
     const next = { ...draftRef.current, ...changes, updatedAt: nowIso() };
     draftRef.current = next;
     setDraft(next);
@@ -105,6 +107,10 @@ export default function ReviewView({ data, saveReview, go }: Props) {
     wins: `本周 ${winCount} 条成功记录`,
     sops: `截至该周共 ${sopCount} 张流程卡`,
   };
+
+  const prevAdjustment = lastWeekAdjustment(data.reviews, weekStart);
+  const prevAdjustmentText = prevAdjustment?.adjustment.trim() || '';
+  const prevAdjustedSame = Boolean(prevAdjustmentText && draft.adjustment.trim() === prevAdjustmentText);
 
   return (
     <section className="module-view" aria-label="每周复盘">
@@ -200,6 +206,22 @@ export default function ReviewView({ data, saveReview, go }: Props) {
 
       <section className="review-conclusion">
         <p className="eyebrow">THE ONLY OUTPUT / 唯一产出</p>
+        {prevAdjustment && (
+          <div className="prev-adjustment">
+            <div>
+              <span className="prev-adjustment-label">这一周本来要试的调整（{fmtShort(prevAdjustment.weekStart)} 那周复盘写的）</span>
+              <p>{prevAdjustmentText}</p>
+            </div>
+            <button
+              className="btn btn-ghost"
+              type="button"
+              disabled={prevAdjustedSame}
+              onClick={() => queueText({ adjustment: prevAdjustmentText })}
+            >
+              {prevAdjustedSame ? '本周已沿用' : '下周接着试这个'}
+            </button>
+          </div>
+        )}
         <label htmlFor="reviewFinding">这一周你发现了什么？</label>
         <input id="reviewFinding" type="text" maxLength={200} placeholder="例：真正拖慢我的不是任务量，是开始前那十分钟" value={draft.finding} onChange={(e) => queueText({ finding: e.target.value })} />
         <label htmlFor="reviewAdjustment">下周只试一个小调整</label>

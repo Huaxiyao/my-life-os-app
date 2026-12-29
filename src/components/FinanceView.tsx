@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { POCKETS, WEEKLY_PLAN } from '../constants';
 import {
-  addDays, classifyFinance, currentWeekBounds, dateKey, fmtShort, formatMoney,
+  addDays, classifyFinance, currentWeekBounds, dateKey, financeTrendSummary, fmtShort, formatMoney,
   getWeekNumber, nowIso, parseDateKey, todayStr, uid, weekBoundsOf, weekFinanceRows,
-  weekFinanceTotal, weekStartKey,
+  weekFinanceTotal, weekStartKey, weeklySeries,
 } from '../utils';
 import type { AppData, Collection, Finance } from '../types';
 
@@ -40,6 +40,11 @@ export default function FinanceView({ data, notify, add, patch, remove }: Props)
       spentByPocket[entry.pocket] = (spentByPocket[entry.pocket] || 0) + entry.amount / (entry.covers || 1);
     }
   });
+
+  const trend = weeklySeries(data, activeWeek, 8);
+  const trendEmpty = trend.every((point) => point.spend === 0);
+  const trendMax = Math.max(...trend.map((point) => point.spend), 1);
+  const trendSummary = financeTrendSummary(trend, WEEKLY_PLAN.total);
 
   const chosenPocket = pocket === 'auto' ? (description ? classifyFinance(description) : '') : pocket;
   const hint = pocket !== 'auto'
@@ -193,6 +198,49 @@ export default function FinanceView({ data, notify, add, patch, remove }: Props)
           )}
         </section>
       </div>
+
+      <section className="paper-panel finance-trend" aria-label="最近八周支出">
+        <div className="trend-head">
+          <div>
+            <p className="eyebrow">TREND / 走势</p>
+            <h2>最近 8 周支出</h2>
+          </div>
+          <span className="trend-range">{fmtShort(trend[0].weekStart)} — {fmtShort(trend[trend.length - 1].weekStart)}</span>
+        </div>
+        {trendEmpty ? (
+          <p className="trend-empty">这几周还没有流水。从这周开始记，下周就能看到第一根柱子。</p>
+        ) : (
+          <>
+            <div className="finance-trend-bars" role="group" aria-label="每周支出，点一根柱子切到那一周">
+              {trend.map((point) => {
+                const over = point.spend > WEEKLY_PLAN.total;
+                return (
+                  <button
+                    key={point.weekStart}
+                    type="button"
+                    className={`finance-trend-bar${point.weekStart === activeWeek ? ' is-current' : ''}${over ? ' is-over' : ''}`}
+                    onClick={() => setWeekStart(point.weekStart)}
+                    title={`${fmtShort(point.weekStart)} 那周 · 支出 ${formatMoney(point.spend)} · ${over ? `超 ${formatMoney(point.spend - WEEKLY_PLAN.total)}` : `剩 ${formatMoney(WEEKLY_PLAN.total - point.spend)}`}`}
+                    aria-label={`切到 ${fmtShort(point.weekStart)} 那周，支出 ${formatMoney(point.spend)}`}
+                  >
+                    <span className="finance-trend-track">
+                      <span className="finance-trend-fill" style={{ height: `${Math.max(6, Math.round(point.spend / trendMax * 100))}%` }} />
+                    </span>
+                    <span className="finance-trend-week">{fmtShort(point.weekStart)}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {trendSummary && (
+              <p className="finance-trend-foot">
+                8 周平均每周 {formatMoney(trendSummary.average)}
+                {trendSummary.peak.spend > 0 && <> · 最高 {fmtShort(trendSummary.peak.weekStart)} 那周 {formatMoney(trendSummary.peak.spend)}</>}
+                {' '}· {trendSummary.overCount === 0 ? `没有一周超过 ${formatMoney(WEEKLY_PLAN.total)} 预算` : `${trendSummary.overCount} 周超过 ${formatMoney(WEEKLY_PLAN.total)} 预算`}
+              </p>
+            )}
+          </>
+        )}
+      </section>
     </section>
   );
 }
