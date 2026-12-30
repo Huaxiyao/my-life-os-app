@@ -13,7 +13,7 @@ const dataDir = process.env.MYLIFEOS_DATA_DIR || path.join(root, 'data');
 const dbPath = path.join(dataDir, 'mylifeos.db');
 const backupDir = path.join(dataDir, 'backups');
 const distDir = process.env.MYLIFEOS_DIST_DIR || path.join(root, 'dist');
-fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+fs.mkdirSync(dataDir, { recursive: true });
 
 const db = new DatabaseSync(dbPath);
 db.exec(`CREATE TABLE IF NOT EXISTS records (
@@ -23,8 +23,10 @@ db.exec(`CREATE TABLE IF NOT EXISTS records (
   PRIMARY KEY (module, id)
 )`);
 
-const MODULES = ['sops', 'wins', 'tasks', 'finance', 'reviews'];
+const MODULES = ['tasks', 'wins', 'finance'];
 const POCKETS = ['吃饭', '自由花', '月卡', '话费', '储蓄', '基金'];
+const BACKUP_VERSION = 4;
+// 旧版财务按分类记账，导入老备份时映射到现在的口袋
 const OLD_CATEGORY_POCKET = {
   餐饮: '吃饭', 交通: '自由花', 购物: '自由花',
   学习: '自由花', 娱乐: '自由花', 其他: '自由花',
@@ -47,21 +49,14 @@ class HttpError extends Error {
   }
 }
 
-function normSop(item) {
-  const steps = Array.isArray(item.steps)
-    ? item.steps.map((s) => text(s, 200)).filter(Boolean).slice(0, 6)
-    : [];
-  const now = new Date().toISOString();
+function normTask(item) {
   return {
     id: text(item.id, 80) || randomUUID(),
-    name: text(item.name, 40), trigger: text(item.trigger, 100),
-    steps, doneWhen: text(item.doneWhen, 200),
-    version: Math.max(1, Number(item.version) || 1),
-    runCount: Math.max(0, Number(item.runCount) || 0),
-    lastCompletedAt: item.lastCompletedAt || null,
-    checkedSteps: Array.isArray(item.checkedSteps)
-      ? item.checkedSteps.filter((i) => Number.isInteger(i) && i >= 0 && i < steps.length) : [],
-    createdAt: item.createdAt || now, updatedAt: item.updatedAt || item.createdAt || now,
+    text: text(item.text, 120),
+    when: typeof item.when === 'string' ? item.when : '',
+    done: Boolean(item.done),
+    createdAt: item.createdAt || new Date().toISOString(),
+    completedAt: item.completedAt || null,
   };
 }
 
@@ -72,17 +67,6 @@ function normWin(item) {
     happenedOn: dateOrToday(item.happenedOn),
     createdAt: item.createdAt || new Date().toISOString(),
     star: Boolean(item.star),
-  };
-}
-
-function normTask(item) {
-  return {
-    id: text(item.id, 80) || randomUUID(),
-    text: text(item.text, 120),
-    when: typeof item.when === 'string' ? item.when : '',
-    done: Boolean(item.done),
-    createdAt: item.createdAt || new Date().toISOString(),
-    completedAt: item.completedAt || null,
   };
 }
 
@@ -99,20 +83,7 @@ function normFinance(item) {
   };
 }
 
-function normReview(item) {
-  return {
-    id: dateOrToday(item.weekStart),
-    weekStart: dateOrToday(item.weekStart),
-    doneSteps: Array.isArray(item.doneSteps)
-      ? item.doneSteps.filter((s) => ['finance', 'wins', 'sops'].includes(s)) : [],
-    finding: text(item.finding || item.healthFinding, 200),
-    adjustment: text(item.adjustment, 200),
-    sopPick: text(item.sopPick, 80),
-    updatedAt: item.updatedAt || null,
-  };
-}
-
-const NORMALIZERS = { sops: normSop, wins: normWin, tasks: normTask, finance: normFinance, reviews: normReview };
+const NORMALIZERS = { tasks: normTask, wins: normWin, finance: normFinance };
 
 function list(module) {
   return db.prepare('SELECT payload FROM records WHERE module = ? ORDER BY rowid').all(module)
@@ -135,6 +106,13 @@ function state() {
   return Object.fromEntries(MODULES.map((module) => [module, list(module)]));
 }
 
+function backupPayload() {
+  return {
+    app: 'my-life-os', format: 'full', version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(), data: state(),
+  };
+}
+
 function weekKey(date = new Date()) {
   const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
@@ -145,26 +123,26 @@ function weekKey(date = new Date()) {
 function writeSnapshot() {
   try {
     fs.mkdirSync(backupDir, { recursive: true });
-    const payload = {
-      app: 'my-life-os', format: 'full', version: 3,
-      exportedAt: new Date().toISOString(), data: state(),
-    };
-    fs.writeFileSync(path.join(backupDir, `my-life-os-${weekKey()}.json`), JSON.stringify(payload, null, 2));
+    fs.writeFileSync(path.join(backupDir, `my-life-os-${weekKey()}.json`), JSON.stringify(backupPayload(), null, 2));
   } catch (error) {
     console.error(`快照写入失败：${error.message}`);
   }
 }
 
+// 兼容旧备份：只取三个集合，忽略已砍掉的 sops / reviews，过滤旧收入流水并映射旧分类
 function importBackup(payload) {
   const source = payload?.data;
-  if (!source || typeof source !== 'object') throw new HttpError(400, '不是完整的 my-life-os 备份');
+  if (!source || typeof source !== 'object' || Array.isArray(source)) {
+    throw new HttpError(400, '不是完整的 my-life-os 备份');
+  }
   const next = {};
   for (const module of MODULES) {
     const values = Array.isArray(source[module]) ? source[module] : [];
     next[module] = values
-      .filter((item) => item && typeof item === 'object' && (module === 'reviews' || text(item.text || item.name || item.description || item.weekStart)))
-      .map((item) => module === 'finance' && item.type === 'income' ? null : NORMALIZERS[module](item))
-      .filter(Boolean);
+      .filter((item) => item && typeof item === 'object')
+      .filter((item) => module !== 'finance' || item.type !== 'income')
+      .filter((item) => text(item.text || item.description))
+      .map((item) => NORMALIZERS[module](item));
   }
   db.exec('BEGIN');
   try {
@@ -242,12 +220,7 @@ const server = http.createServer(async (req, res) => {
     if (!pathname.startsWith('/api/')) return serveStatic(res, pathname);
 
     if (pathname === '/api/state' && req.method === 'GET') return send(res, 200, state());
-    if (pathname === '/api/export' && req.method === 'GET') {
-      return send(res, 200, {
-        app: 'my-life-os', format: 'full', version: 3,
-        exportedAt: new Date().toISOString(), data: state(),
-      });
-    }
+    if (pathname === '/api/export' && req.method === 'GET') return send(res, 200, backupPayload());
     if (pathname === '/api/import' && req.method === 'POST') {
       const state = importBackup(await readBody(req));
       writeSnapshot();

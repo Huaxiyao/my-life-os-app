@@ -1,27 +1,5 @@
-export type ModuleName = 'home' | 'tasks' | 'finance' | 'wins' | 'sops' | 'review';
-export type Collection = 'sops' | 'wins' | 'tasks' | 'finance' | 'reviews';
-
-export interface Sop {
-  id: string;
-  name: string;
-  trigger: string;
-  steps: string[];
-  doneWhen: string;
-  version: number;
-  runCount: number;
-  lastCompletedAt: string | null;
-  checkedSteps: number[];
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface Win {
-  id: string;
-  text: string;
-  happenedOn: string;
-  createdAt: string;
-  star: boolean;
-}
+export type ModuleName = 'tasks' | 'finance' | 'wins';
+export type Collection = ModuleName;
 
 export interface Task {
   id: string;
@@ -30,6 +8,14 @@ export interface Task {
   done: boolean;
   createdAt: string;
   completedAt: string | null;
+}
+
+export interface Win {
+  id: string;
+  text: string;
+  happenedOn: string;
+  createdAt: string;
+  star: boolean;
 }
 
 export interface Finance {
@@ -43,22 +29,10 @@ export interface Finance {
   createdAt: string;
 }
 
-export interface Review {
-  id: string;
-  weekStart: string;
-  doneSteps: string[];
-  finding: string;
-  adjustment: string;
-  sopPick: string;
-  updatedAt: string | null;
-}
-
 export interface AppData {
-  sops: Sop[];
-  wins: Win[];
   tasks: Task[];
+  wins: Win[];
   finance: Finance[];
-  reviews: Review[];
 }
 
 export interface WeekBounds {

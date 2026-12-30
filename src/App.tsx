@@ -1,55 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createItem, deleteItem, getExport, getState, importBackup, updateItem } from './api';
-import { MODULE_COPY, MODULE_THEME_COLOR } from './constants';
-import { currentWeekBounds, dateKey, todayStr } from './utils';
-import type { AppData, Collection, ModuleName, Review, Task } from './types';
-import HomeView from './components/HomeView';
+import { MODULE_COPY, MODULE_THEME_COLOR, WEEKDAYS } from './constants';
+import { dateKey, todayStr } from './utils';
+import type { AppData, Collection, ModuleName, Task } from './types';
 import TasksView from './components/TasksView';
 import FinanceView from './components/FinanceView';
 import WinsView from './components/WinsView';
-import SopsView from './components/SopsView';
-import ReviewView from './components/ReviewView';
 import QuickSpend from './components/QuickSpend';
 
-const EMPTY: AppData = { sops: [], wins: [], tasks: [], finance: [], reviews: [] };
+const EMPTY: AppData = { tasks: [], wins: [], finance: [] };
 
 function NavIcon({ name }: { name: ModuleName }) {
   const common = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
   switch (name) {
-    case 'home':
-      return <svg {...common}><circle cx="12" cy="12" r="4.2" /><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M18.4 5.6l-1.5 1.5M7.1 16.9l-1.5 1.5" /></svg>;
     case 'tasks':
       return <svg {...common}><path d="M9 11.5l2.5 2.5L17 8.5" /><circle cx="12" cy="12" r="8.5" /></svg>;
     case 'finance':
       return <svg {...common}><circle cx="12" cy="12" r="8.5" /><path d="M8.5 8.5L12 12l3.5-3.5M12 12v5M9 12h6M9 14.5h6" /></svg>;
     case 'wins':
       return <svg {...common}><path d="M12 3.6l2.5 5.1 5.6.8-4 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4-4 5.6-.8z" /></svg>;
-    case 'sops':
-      return <svg {...common}><path d="M4.5 10a7.5 7.5 0 0112.7-4.8L20 8M20 3.5V8h-4.5M19.5 14a7.5 7.5 0 01-12.7 4.8L4 16M4 20.5V16h4.5" /></svg>;
-    case 'review':
-      return <svg {...common}><path d="M4.5 19a8.5 8.5 0 1115 0" /><path d="M12 14.5l4-4.5" /><circle cx="12" cy="14.5" r="1.2" /></svg>;
   }
 }
 
 const NAV: { key: ModuleName; label: string }[] = [
-  { key: 'home', label: '今日总览' },
   { key: 'tasks', label: '任务管理' },
   { key: 'finance', label: '财务管理' },
   { key: 'wins', label: '成功记录' },
-  { key: 'sops', label: '个人 SOP' },
-  { key: 'review', label: '每周复盘' },
 ];
 
 export default function App() {
   const [data, setData] = useState<AppData>(EMPTY);
-  const [module, setModule] = useState<ModuleName>('home');
+  const [module, setModule] = useState<ModuleName>('tasks');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
   const timer = useRef<number | undefined>(undefined);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    try { window.localStorage.removeItem('mylifeos-theme'); } catch {}
     getState()
       .then((state) => setData(state))
       .catch((err: Error) => setError(err.message));
@@ -111,26 +98,6 @@ export default function App() {
     }
   }, [reportError]);
 
-  const saveReview = useCallback(async (review: Review): Promise<Review | null> => {
-    const weekStart = review.weekStart || currentWeekBounds().start;
-    try {
-      const exists = data.reviews.some((item) => item.weekStart === weekStart);
-      const saved = exists
-        ? await updateItem<Review>('reviews', weekStart, review)
-        : await createItem<Review>('reviews', review);
-      setData((prev) => ({
-        ...prev,
-        reviews: exists
-          ? prev.reviews.map((item) => (item.weekStart === weekStart ? saved : item))
-          : [...prev.reviews, saved],
-      }));
-      return saved;
-    } catch (err) {
-      reportError('复盘保存失败', err);
-      return null;
-    }
-  }, [data.reviews, reportError]);
-
   const exportAll = useCallback(async () => {
     try {
       const payload = await getExport();
@@ -148,7 +115,7 @@ export default function App() {
 
   const importAll = useCallback(async (file: File) => {
     const confirmed = window.confirm(
-      `导入会用「${file.name}」里的数据覆盖现在全部内容：任务、财务、成功记录、SOP、每周复盘都会被替换掉。\n\n建议先备份。确定继续吗？`,
+      `导入会用「${file.name}」里的数据覆盖现在全部内容：任务、财务、成功记录都会被替换掉。\n\n建议先备份。确定继续吗？`,
     );
     if (!confirmed) return;
     try {
@@ -160,13 +127,6 @@ export default function App() {
       notify(`导入失败：${(err as Error).message}`);
     }
   }, [notify]);
-
-  const openToday = data.tasks.filter((task: Task) => !task.done && task.when && task.when.slice(0, 10) <= todayStr()).length;
-  const reviewDone = data.reviews.find((item) => item.weekStart === currentWeekBounds().start)?.doneSteps.length || 0;
-  const counts: Partial<Record<ModuleName, number | string>> = {
-    tasks: openToday || '',
-    review: reviewDone < 3 ? `${reviewDone}/3` : '',
-  };
 
   if (error) {
     return (
@@ -180,6 +140,7 @@ export default function App() {
 
   const copy = MODULE_COPY[module];
   const now = new Date();
+  const openToday = data.tasks.filter((task: Task) => !task.done && task.when && task.when.slice(0, 10) <= todayStr()).length;
 
   return (
     <div className="app-shell">
@@ -199,9 +160,7 @@ export default function App() {
             >
               <NavIcon name={item.key} />
               <span className="nav-label-text">{item.label}</span>
-              {counts[item.key] !== '' && counts[item.key] !== undefined && (
-                <span className={`nav-count${item.key === 'review' ? ' is-review' : ''}`}>{counts[item.key]}</span>
-              )}
+              {item.key === 'tasks' && openToday > 0 && <span className="nav-count">{openToday}</span>}
             </button>
           ))}
         </nav>
@@ -226,35 +185,26 @@ export default function App() {
         <header className="topbar">
           <h1>{copy.title}</h1>
           <p className="topbar-meta">
-            <span>{now.getMonth() + 1}月{now.getDate()}日 · {['周日', '周一', '周二', '周三', '周四', '周五', '周六'][now.getDay()]}</span>
+            <span>{now.getMonth() + 1}月{now.getDate()}日 · {WEEKDAYS[now.getDay()]}</span>
           </p>
           <p className="module-subtitle">{copy.subtitle}</p>
         </header>
 
         <main id="mainContent">
-          {module === 'home' && (
-            <HomeView data={data} notify={notify} add={add} patch={patch} go={setModule} />
-          )}
           {module === 'tasks' && (
             <TasksView tasks={data.tasks} notify={notify} add={add} patch={patch} remove={remove} />
           )}
           {module === 'finance' && (
-            <FinanceView data={data} notify={notify} add={add} patch={patch} remove={remove} />
+            <FinanceView finance={data.finance} notify={notify} add={add} patch={patch} remove={remove} />
           )}
           {module === 'wins' && (
             <WinsView wins={data.wins} notify={notify} add={add} patch={patch} remove={remove} />
-          )}
-          {module === 'sops' && (
-            <SopsView sops={data.sops} notify={notify} add={add} patch={patch} remove={remove} />
-          )}
-          {module === 'review' && (
-            <ReviewView data={data} saveReview={saveReview} go={setModule} />
           )}
         </main>
       </div>
 
       {toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}
-      {module !== 'review' && module !== 'home' && module !== 'finance' && <QuickSpend add={add} notify={notify} />}
+      {module !== 'finance' && <QuickSpend add={add} notify={notify} />}
     </div>
   );
 }

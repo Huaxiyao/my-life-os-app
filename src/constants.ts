@@ -14,24 +14,17 @@ export const WEEKLY_PLAN = {
 };
 
 export const POCKETS = WEEKLY_PLAN.pockets.map((item) => item.name);
-export const REVIEW_STEP_KEYS = ['finance', 'wins', 'sops'];
 export const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
 export const MODULE_COPY: Record<ModuleName, { title: string; subtitle: string }> = {
-  home: { title: '今日总览', subtitle: '今天接住几件算几件，排不下的往后挪。' },
   tasks: { title: '任务管理', subtitle: '脑子里悬着的事先倒进来，再决定哪天做。' },
   finance: { title: '财务管理', subtitle: '花的时候记一句就行，口袋自动帮你分。' },
   wins: { title: '成功记录', subtitle: '做成了就是做成了，再小也算数。' },
-  sops: { title: '个人 SOP', subtitle: '总在重复纠结的事，写成固定步骤照着走。' },
-  review: { title: '每周复盘', subtitle: '看完这一周，下周只改一件事。' },
 };
 
-// 每套配色的主色点（素材库柔光十组），同步给浏览器地址栏 theme-color
+// 每套配色的主色点（素材库柔光色卡），同步给浏览器地址栏 theme-color
 export const MODULE_THEME_COLOR: Record<ModuleName, string> = {
-  home: '#96ddd0',
   tasks: '#9cc6e4',
   finance: '#eed4a2',
   wins: '#f0b6c6',
-  sops: '#a6c6b2',
-  review: '#a8b8ea',
 };

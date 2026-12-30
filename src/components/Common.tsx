@@ -18,7 +18,7 @@ export function Modal({ open, onClose, title, className, children }: ModalProps)
   }, [open]);
 
   return (
-    <dialog ref={ref} className={`sop-dialog${className ? ` ${className}` : ''}`} aria-label={title} onClose={onClose}>
+    <dialog ref={ref} className={`dialog${className ? ` ${className}` : ''}`} aria-label={title} onClose={onClose}>
       <div className="dialog-heading">
         <h2>{title}</h2>
         <button className="icon-btn" type="button" aria-label="关闭窗口" onClick={onClose}>×</button>

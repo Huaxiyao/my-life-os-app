@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  classifyFinance, entryWeekShare, financeTrendSummary, fmtDate, fmtShort, formatMoney,
-  lastWeekAdjustment, weekBoundsOf, weekFinanceRows, weekFinanceTotal, weekStartKey, weeklySeries,
+  classifyFinance, entryWeekShare, fmtShort, formatMoney, weekBoundsOf, weekFinanceRows,
+  weekFinanceTotal, weekStartKey, weekdayName, weeklySpend,
 } from './utils';
-import type { Finance, Review, Task, Win } from './types';
+import type { Finance } from './types';
 
 // 断言依赖本地时区，固定成东八区，结果才稳定
 vi.stubEnv('TZ', 'Asia/Shanghai');
@@ -26,32 +26,25 @@ describe('周的口径', () => {
 
   it('一周是周一到周日七天', () => {
     const bounds = weekBoundsOf('2026-11-16');
+    expect(bounds.start).toBe('2026-11-16');
     expect(bounds.end).toBe('2026-11-22');
   });
 });
 
-describe('日期按本地时区算', () => {
-  it('UTC 时间戳换成本地日期，不会差一天', () => {
+describe('短日期与星期按本地时区算', () => {
+  it('短日期跟着本地时区，不会差一天', () => {
     // 2026-11-15 23:30 UTC = 2026-11-16 07:30 东八区
-    expect(fmtDate('2026-11-15T23:30:00.000Z')).toBe('2026-11-16');
-    // 2026-11-16 16:30 UTC = 2026-11-17 00:30 东八区
-    expect(fmtDate('2026-11-16T16:30:00.000Z')).toBe('2026-11-17');
-  });
-
-  it('纯日期原样返回', () => {
-    expect(fmtDate('2026-11-16')).toBe('2026-11-16');
-    expect(fmtDate('')).toBe('');
-    expect(fmtDate('不是日期')).toBe('');
-  });
-
-  it('本地日期时间不会被当成 UTC', () => {
-    expect(fmtDate('2026-11-16T00:30:00')).toBe('2026-11-16');
-    expect(fmtDate('2026-11-16T23:59:00')).toBe('2026-11-16');
-  });
-
-  it('短日期也跟着本地时区', () => {
     expect(fmtShort('2026-11-15T23:30:00.000Z')).toBe('11-16');
     expect(fmtShort('2026-11-16')).toBe('11-16');
+  });
+
+  it('空日期显示占位符', () => {
+    expect(fmtShort('')).toBe('—');
+  });
+
+  it('星期几从日期算', () => {
+    expect(weekdayName('2026-11-16')).toBe('周一');
+    expect(weekdayName('2026-11-22')).toBe('周日');
   });
 });
 
@@ -131,26 +124,14 @@ describe('按周汇总', () => {
   });
 });
 
-describe('复盘走势', () => {
+describe('八周支出走势', () => {
   const financeRows = [
     entry({ id: 'm1', date: '2026-11-02', amount: 60, pocket: '月卡', covers: 4 }),
     entry({ id: 'b1', date: '2026-11-17', amount: 25, pocket: '吃饭', covers: 1 }),
   ];
-  const task = (over: Partial<Task>): Task => ({
-    id: 't', text: 'x', when: '', done: true, createdAt: '2026-11-01T00:00:00.000Z', completedAt: null, ...over,
-  });
-  const win = (over: Partial<Win>): Win => ({
-    id: 'w', text: 'x', happenedOn: '2026-11-16', createdAt: '2026-11-16T00:00:00.000Z', star: false, ...over,
-  });
-  const tasks = [
-    task({ id: 't1', completedAt: '2026-11-15T23:30:00.000Z' }), // 本地 11-16 07:30，算本周
-    task({ id: 't2', completedAt: '2026-11-18T02:00:00.000Z' }),
-    task({ id: 't3', done: false, completedAt: null }),
-  ];
-  const wins = [win({ id: 'w1', happenedOn: '2026-11-17' }), win({ id: 'w2', happenedOn: '2026-11-10' })];
 
   it('以结束周为最后一个点，往前八周', () => {
-    const series = weeklySeries({ finance: financeRows, tasks, wins }, '2026-11-16', 8);
+    const series = weeklySpend(financeRows, '2026-11-16', 8);
     expect(series).toHaveLength(8);
     expect(series.map((point) => point.weekStart)).toEqual([
       '2026-09-28', '2026-10-05', '2026-10-12', '2026-10-19',
@@ -159,77 +140,12 @@ describe('复盘走势', () => {
   });
 
   it('支出沿用摊分口径', () => {
-    const series = weeklySeries({ finance: financeRows, tasks, wins }, '2026-11-16', 8);
+    const series = weeklySpend(financeRows, '2026-11-16', 8);
     const byWeek = Object.fromEntries(series.map((point) => [point.weekStart, point.spend]));
     expect(byWeek['2026-11-02']).toBe(15);
     expect(byWeek['2026-11-09']).toBe(15);
     expect(byWeek['2026-11-16']).toBe(15 + 25);
     expect(byWeek['2026-10-26']).toBe(0);
-  });
-
-  it('完成任务按本地日期归周，跨月的 UTC 时间不会算错', () => {
-    const series = weeklySeries({ finance: [], tasks, wins: [] }, '2026-11-16', 8);
-    const byWeek = Object.fromEntries(series.map((point) => [point.weekStart, point.tasksDone]));
-    expect(byWeek['2026-11-16']).toBe(2);
-    expect(byWeek['2026-11-09']).toBe(0);
-  });
-
-  it('成功记录只算落在该周的', () => {
-    const series = weeklySeries({ finance: [], tasks: [], wins }, '2026-11-16', 8);
-    const byWeek = Object.fromEntries(series.map((point) => [point.weekStart, point.wins]));
-    expect(byWeek['2026-11-16']).toBe(1);
-    expect(byWeek['2026-11-09']).toBe(1);
-  });
-});
-
-describe('财务走势摘要', () => {
-  const point = (weekStart: string, spend: number) => ({ weekStart, spend, tasksDone: 0, wins: 0 });
-
-  it('空序列返回 null', () => {
-    expect(financeTrendSummary([], 500)).toBeNull();
-  });
-
-  it('周均、最高的一周、超过预算的周数', () => {
-    const series = [point('2026-11-02', 300), point('2026-11-09', 520), point('2026-11-16', 100), point('2026-11-23', 80)];
-    const summary = financeTrendSummary(series, 500);
-    expect(summary).not.toBeNull();
-    expect(summary!.average).toBe(250);
-    expect(summary!.peak.weekStart).toBe('2026-11-09');
-    expect(summary!.peak.spend).toBe(520);
-    expect(summary!.overCount).toBe(1);
-  });
-
-  it('正好等于预算不算超', () => {
-    const summary = financeTrendSummary([point('2026-11-16', 500)], 500);
-    expect(summary!.overCount).toBe(0);
-  });
-
-  it('都没花钱时最高的一周是第一个点', () => {
-    const summary = financeTrendSummary([point('2026-11-09', 0), point('2026-11-16', 0)], 500);
-    expect(summary!.peak.weekStart).toBe('2026-11-09');
-    expect(summary!.average).toBe(0);
-  });
-});
-
-describe('复盘调整回流', () => {
-  const review = (weekStart: string, adjustment: string): Review => ({
-    id: weekStart, weekStart, doneSteps: [], finding: '', adjustment, sopPick: '', updatedAt: null,
-  });
-
-  it('取紧挨着上一周的非空调整', () => {
-    const reviews = [review('2026-12-21', '23:30 前手机放书桌'), review('2026-12-28', '本周调整')];
-    expect(lastWeekAdjustment(reviews, '2026-12-28')?.adjustment).toBe('23:30 前手机放书桌');
-  });
-
-  it('上周没写或只有空格时不回流，也不拿更早的周凑数', () => {
-    expect(lastWeekAdjustment([review('2026-12-14', '两周前的')], '2026-12-28')).toBeNull();
-    expect(lastWeekAdjustment([review('2026-12-21', '   ')], '2026-12-28')).toBeNull();
-    expect(lastWeekAdjustment([], '2026-12-28')).toBeNull();
-  });
-
-  it('跨年和跨年周都算对上一周周一', () => {
-    const reviews = [review('2026-12-28', '元旦后调整')];
-    expect(lastWeekAdjustment(reviews, '2027-01-04')?.weekStart).toBe('2026-12-28');
   });
 });
 

@@ -2,20 +2,20 @@ import { useState } from 'react';
 import { POCKETS, WEEKLY_PLAN } from '../constants';
 import {
   addDays, classifyFinance, currentWeekBounds, dateKey, fmtShort, formatMoney,
-  nowIso, parseDateKey, todayStr, uid, weekBoundsOf, weekFinanceRows, weekFinanceTotal, weekStartKey, weeklySeries,
+  nowIso, parseDateKey, todayStr, uid, weekBoundsOf, weekFinanceRows, weekFinanceTotal, weekStartKey, weeklySpend,
 } from '../utils';
-import type { AppData, Collection, Finance } from '../types';
+import type { Collection, Finance } from '../types';
 import { WeekSwitch } from './Common';
 
 interface Props {
-  data: AppData;
+  finance: Finance[];
   notify: (message: string) => void;
   add: <T,>(collection: Collection, item: unknown) => Promise<T | null>;
   patch: <T,>(collection: Collection, id: string, changes: unknown) => Promise<T | null>;
   remove: (collection: Collection, id: string) => Promise<boolean>;
 }
 
-export default function FinanceView({ data, notify, add, patch, remove }: Props) {
+export default function FinanceView({ finance, notify, add, patch, remove }: Props) {
   const thisWeek = currentWeekBounds().start;
   const [weekStart, setWeekStart] = useState(thisWeek);
   const [description, setDescription] = useState('');
@@ -26,14 +26,14 @@ export default function FinanceView({ data, notify, add, patch, remove }: Props)
 
   const activeWeek = weekStart > thisWeek ? thisWeek : weekStart;
   const bounds = weekBoundsOf(activeWeek);
-  const rows = weekFinanceRows(data.finance, activeWeek);
-  const spent = weekFinanceTotal(data.finance, activeWeek);
+  const rows = weekFinanceRows(finance, activeWeek);
+  const spent = weekFinanceTotal(finance, activeWeek);
   const remaining = WEEKLY_PLAN.total - spent;
   const isCurrentWeek = activeWeek === thisWeek;
 
   const spentByPocket: Record<string, number> = {};
   POCKETS.forEach((name) => { spentByPocket[name] = 0; });
-  data.finance.forEach((entry) => {
+  finance.forEach((entry) => {
     const diffWeeks = Math.round(
       (parseDateKey(activeWeek).getTime() - parseDateKey(weekStartKey(entry.date)).getTime()) / (86400000 * 7),
     );
@@ -43,7 +43,7 @@ export default function FinanceView({ data, notify, add, patch, remove }: Props)
     }
   });
 
-  const trend = weeklySeries(data, activeWeek, 8);
+  const trend = weeklySpend(finance, activeWeek, 8);
   const trendEmpty = trend.every((point) => point.spend === 0);
   const trendMax = Math.max(...trend.map((point) => point.spend), WEEKLY_PLAN.total);
 

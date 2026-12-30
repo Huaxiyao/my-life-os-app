@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+
+// 测试用的临时库统一放在项目 .tmp/ 下，由 clean-tmp 定时清掉残留
+const TMP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.tmp');
 
 let server;
 let closeDb;
@@ -47,7 +50,8 @@ function weekKey(date = new Date()) {
 }
 
 beforeAll(async () => {
-  tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mylifeos-test-'));
+  fs.mkdirSync(TMP_ROOT, { recursive: true });
+  tmpRoot = fs.mkdtempSync(path.join(TMP_ROOT, 'server-test-'));
   dataDir = path.join(tmpRoot, 'data');
   distDir = path.join(tmpRoot, 'dist');
   fs.mkdirSync(path.join(distDir, 'assets'), { recursive: true });
@@ -71,10 +75,10 @@ afterAll(() => {
 });
 
 describe('初始状态', () => {
-  it('五个集合都是空数组', async () => {
+  it('三个集合都是空数组', async () => {
     const { status, body } = await api('GET', '/api/state');
     expect(status).toBe(200);
-    expect(body).toEqual({ sops: [], wins: [], tasks: [], finance: [], reviews: [] });
+    expect(body).toEqual({ tasks: [], wins: [], finance: [] });
   });
 });
 
@@ -115,6 +119,14 @@ describe('校验与错误码', () => {
     expect(res.body.error).toBe('模块不存在');
   });
 
+  it('已砍掉的旧模块也 404', async () => {
+    for (const old of ['sops', 'reviews', 'home']) {
+      const res = await api('GET', `/api/${old}`);
+      expect(res.status).toBe(404);
+      expect(res.body.error).toBe('模块不存在');
+    }
+  });
+
   it('不支持的方法 405', async () => {
     const res = await api('PATCH', '/api/tasks');
     expect(res.status).toBe(405);
@@ -146,25 +158,15 @@ describe('归一化', () => {
 
     const valid = await api('POST', '/api/finance', { amount: 60, pocket: '月卡', covers: 4, auto: true });
     expect(valid.body).toMatchObject({ amount: 60, pocket: '月卡', covers: 4, auto: true });
+
+    for (const id of [old.body.id, unknown.body.id, valid.body.id]) await api('DELETE', `/api/finance/${id}`);
   });
 
-  it('SOP：步骤最多 6 个，越界的打勾被过滤，版本至少 1', async () => {
-    const res = await api('POST', '/api/sops', {
-      name: '每日学习', steps: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], checkedSteps: [0, 9, 1, -1], version: 0,
-    });
-    expect(res.body.steps).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
-    expect(res.body.checkedSteps).toEqual([0, 1]);
-    expect(res.body.version).toBe(1);
-    expect(res.body.runCount).toBe(0);
-  });
-
-  it('复盘：id 取周起点，旧字段 healthFinding 迁到 finding，非法步骤被过滤', async () => {
-    const res = await api('POST', '/api/reviews', {
-      weekStart: '2026-12-28', doneSteps: ['finance', 'bogus', 'sops'], healthFinding: '旧发现',
-    });
-    expect(res.body.id).toBe('2026-12-28');
-    expect(res.body.doneSteps).toEqual(['finance', 'sops']);
-    expect(res.body.finding).toBe('旧发现');
+  it('任务：文字去空格并截到 120 字，非字符串的时间清空', async () => {
+    const res = await api('POST', '/api/tasks', { text: `  ${'长'.repeat(130)}  `, when: 5 });
+    expect(res.body.text).toHaveLength(120);
+    expect(res.body.when).toBe('');
+    await api('DELETE', `/api/tasks/${res.body.id}`);
   });
 
   it('成功记录：非法日期回落到今天', async () => {
@@ -177,23 +179,23 @@ describe('归一化', () => {
 });
 
 describe('导出、导入与快照', () => {
-  it('导出是 full v3 格式', async () => {
+  it('导出是 full v4 格式，只含三个集合', async () => {
     const res = await api('GET', '/api/export');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ app: 'my-life-os', format: 'full', version: 3 });
+    expect(res.body).toMatchObject({ app: 'my-life-os', format: 'full', version: 4 });
     expect(res.body.exportedAt).toBeTruthy();
-    expect(Object.keys(res.body.data).sort()).toEqual(['finance', 'reviews', 'sops', 'tasks', 'wins']);
+    expect(Object.keys(res.body.data).sort()).toEqual(['finance', 'tasks', 'wins']);
   });
 
   it('每次写入后生成按周快照，内容与当前状态一致', async () => {
     const file = path.join(dataDir, 'backups', `my-life-os-${weekKey()}.json`);
     expect(fs.existsSync(file)).toBe(true);
     const snapshot = JSON.parse(fs.readFileSync(file, 'utf8'));
-    expect(snapshot).toMatchObject({ app: 'my-life-os', format: 'full', version: 3 });
+    expect(snapshot).toMatchObject({ app: 'my-life-os', format: 'full', version: 4 });
     expect(snapshot.data).toEqual((await api('GET', '/api/state')).body);
   });
 
-  it('导入覆盖现有数据，过滤旧收入流水并映射旧分类', async () => {
+  it('导入覆盖现有数据，只取三个集合：过滤旧收入流水、映射旧分类、丢掉旧 SOP 与复盘', async () => {
     const backup = {
       format: 'full', version: 3,
       data: {
@@ -204,22 +206,25 @@ describe('导出、导入与快照', () => {
           { id: 'f3', date: '2026-12-28', amount: 500, type: 'income', description: '生活费' },
         ],
         wins: [{ id: 'w1', text: '导入的成功', happenedOn: '2026-12-29' }],
-        sops: [], reviews: [],
+        sops: [{ id: 's1', name: '旧的 SOP', steps: ['a'] }],
+        reviews: [{ id: '2026-12-21', weekStart: '2026-12-21', finding: '旧复盘' }],
       },
     };
     const res = await api('POST', '/api/import', backup);
     expect(res.status).toBe(200);
+    expect(Object.keys(res.body).sort()).toEqual(['finance', 'tasks', 'wins']);
     expect(res.body.tasks.map((t) => t.id)).toEqual(['t1']);
     expect(res.body.finance.map((f) => f.pocket)).toEqual(['吃饭', '自由花']);
     expect(res.body.wins.map((w) => w.id)).toEqual(['w1']);
-    expect(res.body.sops).toEqual([]);
   });
 
-  it('导入不是备份的对象返回 400，且不改动现有数据', async () => {
+  it('导入的不是备份对象返回 400，且不改动现有数据', async () => {
     const before = (await api('GET', '/api/state')).body;
-    const res = await api('POST', '/api/import', { hello: 'world' });
-    expect(res.status).toBe(400);
-    expect(res.body.error).toBe('不是完整的 my-life-os 备份');
+    for (const bad of [{ hello: 'world' }, { data: [] }]) {
+      const res = await api('POST', '/api/import', bad);
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('不是完整的 my-life-os 备份');
+    }
     expect((await api('GET', '/api/state')).body).toEqual(before);
   });
 });

@@ -1,5 +1,5 @@
 import { POCKETS, WEEKDAYS } from './constants';
-import type { Finance, Review, Task, WeekBounds, Win } from './types';
+import type { Finance, WeekBounds } from './types';
 
 export const todayStr = () => dateKey(new Date());
 
@@ -22,14 +22,6 @@ export function fmtShort(value: string): string {
   if (!value) return '—';
   const date = value.includes('T') ? new Date(value) : parseDateKey(value.slice(0, 10));
   return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-export function fmtDate(value: string): string {
-  const raw = value || '';
-  if (!/^\d{4}-\d{2}-\d{2}/.test(raw)) return '';
-  if (raw.length <= 10) return raw.slice(0, 10);
-  const date = new Date(raw);
-  return Number.isNaN(date.getTime()) ? raw.slice(0, 10) : dateKey(date);
 }
 
 export function nowIso(): string {
@@ -61,28 +53,8 @@ export function currentWeekBounds(): WeekBounds {
   return weekBoundsOf(weekStartKey(todayStr()));
 }
 
-export function getWeekNumber(date: Date): number {
-  const target = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const dayNumber = target.getUTCDay() || 7;
-  target.setUTCDate(target.getUTCDate() + 4 - dayNumber);
-  const yearStart = new Date(Date.UTC(target.getUTCFullYear(), 0, 1));
-  return Math.ceil((((target.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
-}
-
-export const isThisWeek = (value: string) => {
-  const week = currentWeekBounds();
-  const day = fmtDate(value);
-  return Boolean(day && day >= week.start && day <= week.end);
-};
-
 export function weekdayName(value: string): string {
   return WEEKDAYS[parseDateKey(value.slice(0, 10)).getDay()];
-}
-
-export function formatDateTimeShort(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
 export function classifyFinance(description: string): string {
@@ -110,64 +82,24 @@ export function weekFinanceTotal(finance: Finance[], weekStart: string): number 
   return finance.reduce((sum, entry) => sum + entryWeekShare(entry, weekStart), 0);
 }
 
-export interface WeekPoint {
+export interface WeekSpend {
   weekStart: string;
   spend: number;
-  tasksDone: number;
-  wins: number;
 }
 
-// 以 endWeekStart 为最后一个点，往前取 count 周，用于复盘页的走势图
-export function weeklySeries(
-  data: { finance: Finance[]; tasks: Task[]; wins: Win[] },
-  endWeekStart: string,
-  count = 8,
-): WeekPoint[] {
-  const points: WeekPoint[] = [];
+// 以 endWeekStart 为最后一个点，往前取 count 周，用于财务页的 8 周支出柱状图
+export function weeklySpend(finance: Finance[], endWeekStart: string, count = 8): WeekSpend[] {
+  const points: WeekSpend[] = [];
   for (let i = count - 1; i >= 0; i--) {
     const start = dateKey(addDays(parseDateKey(endWeekStart), -7 * i));
-    const end = dateKey(addDays(parseDateKey(start), 6));
-    points.push({
-      weekStart: start,
-      spend: weekFinanceTotal(data.finance, start),
-      tasksDone: data.tasks.filter((task) => {
-        const day = fmtDate(task.completedAt || '');
-        return Boolean(day) && day >= start && day <= end;
-      }).length,
-      wins: data.wins.filter((win) => win.happenedOn >= start && win.happenedOn <= end).length,
-    });
+    points.push({ weekStart: start, spend: weekFinanceTotal(finance, start) });
   }
   return points;
-}
-
-export interface FinanceTrendSummary {
-  average: number;
-  peak: WeekPoint;
-  overCount: number;
-}
-
-// 财务页走势面板的页脚：周均、最高的一周、超过预算的周数
-export function financeTrendSummary(series: WeekPoint[], budget: number): FinanceTrendSummary | null {
-  if (!series.length) return null;
-  const peak = series.reduce((best, point) => (point.spend > best.spend ? point : best));
-  const total = series.reduce((sum, point) => sum + point.spend, 0);
-  return {
-    average: total / series.length,
-    peak,
-    overCount: series.filter((point) => point.spend > budget).length,
-  };
-}
-
-// 复盘写的「下周调整」归下一周用：只取紧挨着的上一周，空白或更早的周都不算
-export function lastWeekAdjustment(reviews: Review[], weekStart: string): Review | null {
-  const prevStart = dateKey(addDays(parseDateKey(weekStart), -7));
-  const found = reviews.find((item) => item.weekStart === prevStart && item.adjustment.trim());
-  return found || null;
 }
 
 export function weekFinanceRows(finance: Finance[], weekStart: string): Finance[] {
   const bounds = weekBoundsOf(weekStart);
   return finance
     .filter((entry) => entry.date >= bounds.start && entry.date <= bounds.end)
-    .sort((a, b) => (a.date !== b.date ? b.date.localeCompare(a.date) : b.createdAt.localeCompare(b.createdAt)));
+    .sort((a, b) => (a.date !== b.date ? b.date.localeCompare(a.date) : b.createdAt.localeCompare(a.createdAt)));
 }
