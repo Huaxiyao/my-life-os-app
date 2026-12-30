@@ -25,3 +25,13 @@ export const MODULE_COPY: Record<ModuleName, { title: string; subtitle: string }
   sops: { title: '个人 SOP', subtitle: '总在重复纠结的事，写成固定步骤照着走。' },
   review: { title: '每周复盘', subtitle: '看完这一周，下周只改一件事。' },
 };
+
+// 每套配色的主色点（素材库柔光十组），同步给浏览器地址栏 theme-color
+export const MODULE_THEME_COLOR: Record<ModuleName, string> = {
+  home: '#96ddd0',
+  tasks: '#9cc6e4',
+  finance: '#eed4a2',
+  wins: '#f0b6c6',
+  sops: '#a6c6b2',
+  review: '#a8b8ea',
+};

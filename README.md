@@ -50,8 +50,9 @@ npm run icons        # 零依赖重新生成 PWA 主屏图标
 ### 日常使用（Windows 一键启动）
 
 双击项目根目录的 `启动.cmd`：
-- 服务未运行 → 自动构建最新版、启动生产服务并打开浏览器
-- 服务已在运行 → 直接打开浏览器，不重复拉起进程
+- 每次都会先构建最新前端（约几秒），再判断服务状态
+- 服务未运行 → 启动生产服务并打开浏览器
+- 服务已在运行 → 不重复拉起进程，直接打开浏览器（新构建的前端立即生效）
 - 关闭终端窗口即停止服务；也可右键发送到桌面创建快捷方式
 
 ### 手机端局域网使用（PWA）
@@ -79,8 +80,8 @@ npm run icons        # 零依赖重新生成 PWA 主屏图标
 
 ## 视觉与配色
 
-- 单一主题「青瓷薄荷」（色卡取自素材库 Mint Porcelain：`#EAF4F0` / `#96DDD0` / `#D8EED8` / 深青 `#0F5C57`），柔光渐变背景配半透明白玻璃底色，无阴影、无框套框。
-- 样式变量集中在 `src/styles.css` 的 `:root`；字体为思源宋体标题、思源黑体正文、IBM Plex Mono 数字（在线加载失败自动降级）；红色仅用于删除、逾期与超支提示。
+- 六个模块各一套柔光配色（色卡均取自素材库「静奢白昼柔光十组」）：今日总览 Mint Porcelain `#EAF4F0` / `#96DDD0`、任务 Glacier Silence `#E8EFF6` / `#9CC6E4`、财务 Alabaster Sun `#F5F1E8` / `#EED4A2`、成功记录 Rosewater Veil `#F6EEF0` / `#F0B6C6`、个人 SOP Celadon Drift `#E8EEE8` / `#A6C6B2`、每周复盘 Periwinkle Air `#EAEFF8` / `#A8B8EA`；每套配一个过 WCAG AA 的深色强调色，切换模块时背景与强调色一起变。
+- 样式变量集中在 `src/styles.css` 的 `:root` 与 `:root[data-module="…"]`，`App.tsx` 切换模块时更新 `<html data-module>` 与浏览器 `theme-color`；字体为思源宋体标题、思源黑体正文、IBM Plex Mono 数字（在线加载失败自动降级）；红色仅用于删除、逾期与超支提示；无阴影、无框套框。
 
 ---
 
@@ -108,7 +109,7 @@ npm run icons        # 零依赖重新生成 PWA 主屏图标
 
 ```text
 my-life-os-app/
-├── src/                  # React 19 前端（六个视图组件、API 层、配色主题、工具函数与单元测试）
+├── src/                  # React 19 前端（六个视图组件、API 层、模块配色常量、工具函数与单元测试）
 ├── server/               # Node.js 后端（SQLite 建表、REST API、按周快照、静态托管与接口测试）
 ├── public/               # PWA manifest 与 4 种尺寸主屏图标
 ├── scripts/              # 图标生成脚本与 .tmp 定时清理脚本

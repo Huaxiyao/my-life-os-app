@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createItem, deleteItem, getExport, getState, importBackup, updateItem } from './api';
-import { MODULE_COPY } from './constants';
+import { MODULE_COPY, MODULE_THEME_COLOR } from './constants';
 import { currentWeekBounds, dateKey, todayStr } from './utils';
 import type { AppData, Collection, ModuleName, Review, Task } from './types';
 import HomeView from './components/HomeView';
@@ -57,6 +57,8 @@ export default function App() {
 
   useEffect(() => {
     document.title = `my-life-os · ${MODULE_COPY[module].title}`;
+    document.documentElement.dataset.module = module;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', MODULE_THEME_COLOR[module]);
   }, [module]);
 
   const notify = useCallback((message: string) => {

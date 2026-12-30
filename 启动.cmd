@@ -3,14 +3,6 @@ setlocal
 cd /d "%~dp0"
 set "URL=http://127.0.0.1:3001"
 
-rem Already running: just open the browser, do not start a second server
-curl -s -o nul --max-time 2 "%URL%/api/state"
-if not errorlevel 1 (
-  echo   my-life-os is already running, opening it now.
-  start "" "%URL%"
-  exit /b
-)
-
 echo.
 echo   my-life-os
 echo   ----------------------------------------
@@ -22,6 +14,14 @@ if errorlevel 1 (
   echo.
   pause
   exit /b 1
+)
+
+rem Already running: the server reads dist/ from disk, so just open the browser
+curl -s -o nul --max-time 2 "%URL%/api/state"
+if not errorlevel 1 (
+  echo   my-life-os is already running, opening it now.
+  start "" "%URL%"
+  exit /b
 )
 
 echo   Server:  %URL%
